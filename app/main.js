@@ -166,20 +166,23 @@ handle('wt:schedule', async (freq, time) => {
 let updateInfo = null;
 async function checkUpdate() {
   const u = await update.check(VERSION);
-  updateInfo = { ...u, ready: !!(updateFile && updateInfo && updateInfo.version === u.version), auto: canSelfUpdate() };
+  if (updateFile && updateFileVersion !== u.version) updateFile = null;   // an even newer version came out: download that one instead
+  updateInfo = { ...u, ready: !!haveUpdateFile(), auto: canSelfUpdate() };
   if (updateInfo.available) { send('wt:update', updateInfo); if (settings.autoUpdate) prepareUpdate(); }
   return updateInfo;
 }
 // The update downloads quietly as soon as it's found, so installing it later takes seconds.
-let updateFile = null; let downloading = null; let installing = false;
+let updateFile = null; let updateFileVersion = ''; let downloading = null; let installing = false;
 const canSelfUpdate = () => !PORTABLE && !DEV && (WIN || !!update.macBundle());
+// The download sits in the temp folder, which Clean up (or the system) may empty: check it's still there.
+const haveUpdateFile = () => { if (updateFile && !fs.existsSync(updateFile)) updateFile = null; return updateFile; };
 function prepareUpdate() {
   const u = updateInfo;
   if (!u || !u.available || !u.url || !canSelfUpdate()) return Promise.resolve(null);
-  if (updateFile) return Promise.resolve(updateFile);
+  if (haveUpdateFile()) return Promise.resolve(updateFile);
   if (!downloading) {
     downloading = update.download(u, (pct) => send('wt:updateProgress', pct))
-      .then((file) => { updateFile = file; updateInfo = { ...updateInfo, ready: true }; send('wt:update', updateInfo); return file; })
+      .then((file) => { updateFile = file; updateFileVersion = u.version; updateInfo = { ...updateInfo, ready: true }; send('wt:update', updateInfo); return file; })
       .catch(() => null).finally(() => { downloading = null; });
   }
   return downloading;
@@ -194,7 +197,7 @@ function installNow(file, relaunch) {
   p.on('error', () => {}); p.unref(); installing = true; return true;
 }
 // Closing Watchtower with an update downloaded installs it, so the next start is already the new version.
-app.on('before-quit', () => { if (MODE === 'app' && !BG && updateFile && settings.autoUpdate && !installing) { try { installNow(updateFile, false); } catch { /* next time */ } } });
+app.on('before-quit', () => { if (MODE === 'app' && !BG && haveUpdateFile() && settings.autoUpdate && !installing) { try { installNow(updateFile, false); } catch { /* next time */ } } });
 setInterval(() => { if (MODE === 'app' && !BG && settings.checkUpdates && !gateInfo && !DEV) checkUpdate().catch(() => {}); }, 6 * 3600e3).unref();
 handle('wt:updateInfo', () => updateInfo);
 handle('wt:checkUpdate', async () => { const u = await checkUpdate(); return { ok: true, ...u, msg: u.available ? `Watchtower ${u.version} is available.` : `You have the newest version (${VERSION}).` }; });
@@ -206,7 +209,7 @@ handle('wt:installUpdate', async () => {
     const file = await update.download(u, (pct) => send('wt:updateProgress', pct));
     await shell.openPath(file); return { ok: true, msg: MAC ? 'Move Watchtower into Applications first, then updates install by themselves. For now, drag the new version into Applications.' : 'Opened the new installer.' };
   }
-  const file = updateFile || (await prepareUpdate());
+  const file = haveUpdateFile() || (await prepareUpdate());
   if (!file) return { ok: false, msg: 'The download failed. Check your internet connection and try again.' };
   try { if (!installNow(file, true)) throw new Error('no'); } catch { shell.openPath(file); return { ok: true, msg: MAC ? 'Opened the new version. Drag it into Applications and choose Replace.' : 'Opened the new installer. Click Update to finish.' }; }
   updateFile = null;   // handled: don't run it again on quit

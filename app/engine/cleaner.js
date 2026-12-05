@@ -27,11 +27,14 @@ function expand(p) {
   return bases;
 }
 
+// Watchtower's own downloaded update waits in the temp folder until it installs: never clean it away.
+const KEEP_UPDATE = /^(?!WatchtowerUpdate$)/i;
+
 function catalog() {
   if (MAC) {
     const L = path.join(HOME, 'Library'); const C = path.join(L, 'Caches');
     return [
-      { id: 'mactemp', group: 'safe', name: 'Temporary files', desc: 'Files apps left in your temporary folder. Anything from the last day is kept, in case it\'s still needed.', paths: [os.tmpdir()] },
+      { id: 'mactemp', group: 'safe', name: 'Temporary files', desc: 'Files apps left in your temporary folder. Anything from the last day is kept, in case it\'s still needed.', paths: [os.tmpdir()], match: /^(?!(WatchtowerUpdate$|com\.apple\.))/i },
       { id: 'ipsw', group: 'safe', name: 'Old iPhone and iPad updates', desc: 'Software update files Finder downloaded when it updated a device. It downloads them again if needed.', paths: ['iPhone', 'iPad', 'iPod'].map((d) => path.join(L, 'iTunes', `${d} Software Updates`)), olderThan: 0 },
       { id: 'reports', group: 'safe', name: 'Crash and diagnostic reports', desc: 'Reports saved when an app crashed. Only useful to developers.', paths: [path.join(L, 'Logs', 'DiagnosticReports')] },
       { id: 'logs', group: 'safe', name: 'Old app logs', desc: 'Log files older than a week. Apps keep writing new ones.', paths: [path.join(L, 'Logs')], olderThan: 7 * DAY },
@@ -52,7 +55,7 @@ function catalog() {
   const W = process.env.SystemRoot || 'C:\\Windows'; const PD = process.env.ProgramData || 'C:\\ProgramData';
   const chromium = (base) => ['Cache', 'Code Cache', 'GPUCache'].flatMap((x) => [path.join(base, 'User Data', 'Default', x), path.join(base, 'User Data', 'Profile *', x)]).concat([path.join(base, 'User Data', 'ShaderCache'), path.join(base, 'User Data', 'GrShaderCache')]);
   return [
-    { id: 'temp', group: 'safe', name: 'Your temporary files', desc: 'Files apps and installers left behind. Anything from the last day is kept, in case it\'s still needed.', paths: [process.env.TEMP || path.join(LA, 'Temp')] },
+    { id: 'temp', group: 'safe', name: 'Your temporary files', desc: 'Files apps and installers left behind. Anything from the last day is kept, in case it\'s still needed.', paths: [process.env.TEMP || path.join(LA, 'Temp')], match: KEEP_UPDATE },
     { id: 'wintemp', group: 'safe', name: 'Windows temporary files', desc: 'Windows\' own leftover files. Anything from the last day is kept.', paths: [path.join(W, 'Temp')] },
     { id: 'reports', group: 'safe', name: 'Crash dumps and error reports', desc: 'Saved when an app crashed. Only useful to developers.', paths: [path.join(LA, 'CrashDumps'), path.join(PD, 'Microsoft', 'Windows', 'WER', 'ReportArchive'), path.join(PD, 'Microsoft', 'Windows', 'WER', 'ReportQueue')] },
     { id: 'thumbs', group: 'safe', name: 'Thumbnail cache', desc: 'Small previews of pictures and videos. File Explorer makes new ones as you browse.', paths: [path.join(LA, 'Microsoft', 'Windows', 'Explorer')], match: /^(thumbcache|iconcache)_.*\.db$/i, olderThan: 0 },
@@ -168,7 +171,8 @@ async function cleanDir(dir, filter, olderThan) {
       try { await fs.promises.rmdir(f); } catch { /* not empty: something was kept */ }
       return;
     }
-    try { const s = await fs.promises.lstat(f); if (olderThan && s.mtimeMs >= cut) { skipped++; return; } await fs.promises.unlink(f); freed += s.size; } catch { skipped++; }
+    // Only ordinary files: sockets and pipes belong to programs that are running right now.
+    try { const s = await fs.promises.lstat(f); if (!s.isFile()) return; if (olderThan && s.mtimeMs >= cut) { skipped++; return; } await fs.promises.unlink(f); freed += s.size; } catch { skipped++; }
   }
   let ents; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return { freed, skipped, denied: e.code === 'EPERM' || e.code === 'EACCES' }; }
   for (const e of ents) {
