@@ -75,6 +75,7 @@ const restarted = (t) => bg.bootTime() > t.boot + 120000;
 // ------------------------------------------------------------------------------------------------ window (glass)
 function createWindow(page, query, size) {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  if (!size && DEV && process.env.WT_SIZE) size = process.env.WT_SIZE.split(',').map(Number).concat('dev');   // dev: test a window size
   const w = size ? size[0] : Math.min(1420, width - 60); const h = size ? size[1] : Math.min(900, height - 60);
   const glass = MAC
     // macOS: native vibrancy behind a transparent page, with the real traffic-light buttons.

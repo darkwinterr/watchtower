@@ -301,3 +301,6 @@ body.shot{background:linear-gradient(rgba(10,12,18,.55),rgba(10,12,18,.62)),radi
 a.btn{text-decoration:none}
 .timein:disabled{opacity:.45}
 body.light .input.timein{color-scheme:light}
+/* Narrow windows: inactive tabs show just their icon (name in the tooltip) so the top bar never runs off the edge. */
+@media (max-width:1320px){.tab:not(.on) .tl{display:none}.tab{padding:7px 9px}.brand{margin-right:6px}}
+@media (max-width:1120px){.brand span{display:none}}

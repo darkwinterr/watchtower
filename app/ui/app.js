@@ -107,8 +107,8 @@ function counts() {
 function drawTabs() {
   const c = counts(); const moreOn = MORE.some((m) => m[0] === S.page);
   $('#tabs').innerHTML = TABS.map(([id, label, ic]) => {
-    const n = c[id]; return `<button class="tab ${S.page === id ? 'on' : ''}" data-page="${id}">${ico(ic)}${label}${n && n[0] ? `<span class="n ${n[1]}">${n[0]}</span>` : ''}</button>`;
-  }).join('') + `<button class="tab ${moreOn ? 'on' : ''}" id="moreBtn">${ico('more')}${moreOn ? esc(MORE.find((m) => m[0] === S.page)[1]) : 'More'}</button><span class="tab-ink" id="ink"></span>`;
+    const n = c[id]; return `<button class="tab ${S.page === id ? 'on' : ''}" data-page="${id}" title="${label}">${ico(ic)}<span class="tl">${label}</span>${n && n[0] ? `<span class="n ${n[1]}">${n[0]}</span>` : ''}</button>`;
+  }).join('') + `<button class="tab ${moreOn ? 'on' : ''}" id="moreBtn" title="More">${ico('more')}<span class="tl">${moreOn ? esc(MORE.find((m) => m[0] === S.page)[1]) : 'More'}</span></button><span class="tab-ink" id="ink"></span>`;
   requestAnimationFrame(moveInk);
   const tb = $('#topScan');
   if (S.scanning) { tb.innerHTML = `${ico('x')} Cancel scan · ${S.prog.pct}%`; tb.className = 'btn sm scanbtn'; }
@@ -378,7 +378,7 @@ const dashMain = () => {
   `<div class="grid row-eq">
     <div class="card pad s3 score">${ring(r.score, 'security')}<div class="verdict">${verdict}</div><div class="pills">${['threat', 'high', 'medium', 'low'].filter((s) => n(s)).map((s) => `<span class="tag ${s}">${n(s)} ${SEVNAME[s].toLowerCase()}</span>`).join('') || '<span class="tag ok">No issues</span>'}</div>
       <div class="foot"><button class="btn sm" data-page="threats">See details ${ico('chev')}</button></div></div>
-    <div class="card pad s3 score">${ring(r.speedScore, 'speed')}<div class="verdict">${r.speedScore >= 85 ? 'Running well' : r.speedScore >= 60 ? 'Some slowdowns' : 'Slowed down'}</div><div class="pills"><span class="tag">${r.perf.processCount} processes</span><span class="tag">${r.perf.loginItems} start with Windows</span></div>
+    <div class="card pad s3 score">${ring(r.speedScore, 'speed')}<div class="verdict">${r.speedScore >= 85 ? 'Running well' : r.speedScore >= 60 ? 'Some slowdowns' : 'Slowed down'}</div><div class="pills"><span class="tag">${r.perf.processCount} processes</span><span class="tag">${r.perf.loginItems} start ${isMac() ? 'at login' : 'with Windows'}</span></div>
       <div class="foot"><button class="btn sm" data-page="speed">${spdN ? `${spdN} tip(s)` : 'Speed'} ${ico('chev')}</button></div></div>
     <div class="card pad s3"><h2>${ico('shield')} Protection</h2><div class="fill">${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}</div>
       <div class="foot split">${isMac() ? '<button class="btn sm" data-act="open" data-w="openSecurity">Privacy &amp; Security</button><button class="btn sm" data-act="open" data-w="openUpdates">Software Update</button>' : '<button class="btn sm" data-act="mp" data-k="update">Update definitions</button><button class="btn sm" data-act="open" data-w="openSecurity">Windows Security</button>'}</div></div>
@@ -621,6 +621,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
     <li><b>Updates in one click.</b> Watchtower tells you when a new version is out and installs it for you.</li>
     <li><b>Light theme.</b> Dark, light, or follow your system, in Settings.</li>
+    <li>3.3.1: the top bar fits in small windows and on small screens (inactive tabs show just their icon).</li>
   </ul><h3>Version 3.2</h3><ul>
     <li><b>Am I being watched?</b> One page (More › Am I being watched?) that checks for spyware, remote-control apps, remote access, other admins, camera and mic use, account stealers, traffic interception and extensions that can read every site, with safety tips.</li>
     <li><b>Share a private report.</b> Save an HTML report with your names, computer name, home folders, emails and IP addresses removed, to ask a friend or a forum for help.</li>
@@ -714,7 +715,7 @@ document.addEventListener('click', async (e) => {
       toast(`Ended ${ok} of ${pids.length} process(es) of ${d.n}.`, ok ? 'ok' : 'err'); break;
     }
     case 'disableAuto': {
-      if (!(await confirmBox(`Stop ${d.n} starting with Windows?`, 'Watchtower keeps a backup, so you can undo this from More › Quarantine.', 'Disable'))) break;
+      if (!(await confirmBox(`Stop ${d.n} starting ${isMac() ? "at login" : "with Windows"}?`, 'Watchtower keeps a backup, so you can undo this from More › Quarantine.', 'Disable'))) break;
       const r = report(await busy(a, () => wt.disableAuto(d.id)));
       if (r && r.ok) { const row = a.closest('tr'); if (row) { row.style.opacity = '.4'; a.remove(); } }
       break;

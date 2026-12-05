@@ -1,7 +1,7 @@
 {
   "name": "watchtower",
   "productName": "Watchtower",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "main": "main.js",
   "description": "Watchtower: security and speed scanner"
 }
