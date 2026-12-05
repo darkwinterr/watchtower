@@ -17,3 +17,8 @@
   }
   btn('Close', '', () => window.wt.win('close'));
 })();
+
+// Follow the theme chosen in Settings (main sets the system theme source, so this media query reflects it).
+const lightQ = matchMedia('(prefers-color-scheme: light)');
+const setLight = () => document.body.classList.toggle('light', lightQ.matches);
+setLight(); lightQ.addEventListener('change', setLight);

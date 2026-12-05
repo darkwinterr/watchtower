@@ -100,6 +100,8 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
     <div class="glass card"><span class="em">🔑</span><h3>Exposed secrets</h3><p>Password lists, 2FA backup codes and wallet recovery phrases left on your Desktop. It checks file names only and never opens them.</p></div>
     <div class="glass card"><span class="em">👁️</span><h3>Am I being watched?</h3><p>One page that checks every sign of stalkerware and remote spying, with safety tips for anyone in an abusive situation.</p></div>
     <div class="glass card"><span class="em">📄</span><h3>Share a private report</h3><p>Save a report with your names, computer name, paths and IP addresses removed, and ask a friend or forum for help safely.</p></div>
+    <div class="glass card"><span class="em">🔁</span><h3>Try without it for one restart</h3><p>Turn a startup item off as a test. After you restart, Watchtower asks whether everything still worked and undoes it with one click if not.</p></div>
+    <div class="glass card"><span class="em">⏰</span><h3>Scheduled scans that stay quiet</h3><p>Daily or weekly scans in the background that only alert you when something new turns up, not about what you've already seen.</p></div>
     <div class="glass card"><span class="em">🕒</span><h3>What changed since last time</h3><p>A timeline of new startup items, extensions, accounts and certificates, with an alert when an extension quietly gains new access.</p></div>
   </div>
   <div class="gallery" style="margin-top:22px"><figure class="glass"><img src="img/watched.png" alt=""><figcaption>Am I being watched?</figcaption></figure><figure class="glass"><img src="img/changes.png" alt=""><figcaption>What changed between scans</figcaption></figure></div>
@@ -161,6 +163,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
         <div><span class="dot" style="background:#8fb8ff"></span><span><b>Low / Info</b>: usually harmless, shown so nothing is hidden.</span></div>
       </div></div></div>
     <div class="glass step"><div><h3>Fix it</h3><p><b>End process</b> stops it now. <b>Quarantine</b> locks the file away. <b>Disable startup</b> stops it starting with your computer. <b>I trust this</b> hides it next time. Everything except deletes can be undone from <b>More › Quarantine</b>.</p></div></div>
+    <div class="glass step"><div><h3>Set it and forget it</h3><p>In <b>Settings › Automatic</b>, turn on <b>Scheduled scans</b> (daily or weekly) and pick Dark, Light or System. Updates install in one click from the Dashboard.</p></div></div>
     <div class="glass step"><div><h3>Speed things up</h3><p>On the <b>Speed</b> tab, see what is using your CPU and memory, clean safe junk files, and turn off startup apps you do not need.</p></div></div>
   </div>
   <div class="gallery" style="margin-top:26px">
@@ -168,6 +171,8 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
     <figure class="glass"><img src="img/speed.png" alt=""><figcaption>Speed: live usage, heavy apps and safe cleanup</figcaption></figure>
     <figure class="glass"><img src="img/startup.png" alt=""><figcaption>Startup: everything that launches by itself</figcaption></figure>
     <figure class="glass"><img src="img/apps.png" alt=""><figcaption>Apps: what is running, who made it, what it uses</figcaption></figure>
+    <figure class="glass"><img src="img/settings.png" alt=""><figcaption>Settings: scheduled scans, updates and theme</figcaption></figure>
+    <figure class="glass"><img src="img/light.png" alt=""><figcaption>Light theme, with an update and a "try without it" test waiting</figcaption></figure>
   </div>
 </section>
 
@@ -182,7 +187,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 
 <section class="wrap reveal" id="faq">
   <h2>FAQ</h2>
-  <details class="glass"><summary>Is it really free? Does it send my data anywhere?</summary><p>Yes, it's free and open source under the MIT license. Everything runs on your computer. There are no accounts and no telemetry. The only thing that touches the internet is the optional VirusTotal lookup, which opens a web page with the file's hash.</p></details>
+  <details class="glass"><summary>Is it really free? Does it send my data anywhere?</summary><p>Yes, it's free and open source under the MIT license. Everything runs on your computer. There are no accounts and no telemetry. The only things that touch the internet are the optional VirusTotal lookup, which opens a web page with the file's hash, and the update check, which asks GitHub for the latest version and sends nothing about your computer.</p></details>
   <details class="glass"><summary>Is it an antivirus?</summary><p>No. It works alongside Microsoft Defender or Apple's XProtect and finds what they tend to miss: startup tricks, risky extensions, remote-access tools, hijacked settings and slowdowns.</p></details>
   <details class="glass"><summary>Why does it need admin rights?</summary><p>Services, drivers, scheduled tasks and other users' startup items are only visible to administrators, and those are where malware hides.</p></details>
   <details class="glass"><summary>Why does my computer warn me when I open it?</summary><p>The app is not code-signed or notarized yet. Every build is made by GitHub Actions from the public source code, so you can check exactly what is in it.</p></details>

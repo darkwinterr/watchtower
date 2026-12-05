@@ -37,6 +37,8 @@ All versions are on the [Releases](https://github.com/darkwinterr/watchtower/rel
 - **Am I being watched?** One page checks every sign of stalkerware and remote spying: known spy apps, remote-control apps, remote access, other admins, camera and mic use, account stealers, traffic interception, and extensions that can read every site. It comes with safety tips for people in abusive situations.
 - **Share a private report.** Save an HTML report with your names, computer name, home folders, emails and IP addresses removed, so you can ask someone for help safely.
 - **Help a friend.** The portable version runs from a USB stick without installing anything.
+- **Try without it for one restart.** Not sure whether a startup item is needed? Turn it off as a test. After your next restart, Watchtower asks whether everything still worked and puts it back with one click if not.
+- **Scheduled scans that stay quiet.** Daily or weekly background scans only alert you when something *new* turns up, not about things you've already seen.
 
 ![Changes](docs/img/changes.png)
 
@@ -136,7 +138,17 @@ Open **More › Am I being watched?** for a single yes/no style check of everyth
 ### 6. Ask for help safely
 Click **Share a private report** on the Dashboard. It saves an HTML file with your personal details replaced by `<you>`, `MY-COMPUTER`, `<email>` and `<ip>`. Open it and check it before sending.
 
-### 7. Other tabs
+### 7. Set it and forget it
+Open **More › Settings › Automatic**:
+- **Scheduled scans:** pick *Daily* or *Weekly* and a time. Watchtower scans in the background, even when it's closed, and shows an alert only if something new turns up. Click the alert to open the results. (Installed version only; the portable copy never sets anything up on the computer.)
+- **Check for updates:** when a new version is out, the Dashboard shows **Update now**. On Windows it installs and reopens by itself. On Mac it opens the new DMG for you to drag into Applications.
+- **Theme:** Dark, Light, or follow your system.
+
+On the **Startup** page, **Try without it** turns an item off as a test. Restart whenever you like; Watchtower then asks *"Did everything work without it?"* with **Keep it off** or **Turn it back on**.
+
+![Settings](docs/img/settings.png)
+
+### 8. Other tabs
 - **Apps:** every running app with its publisher, CPU, memory and connections. Click one to end it or show its file.
 - **Processes:** the raw process list, with signatures and command lines.
 - **Network:** who each app is talking to, listening ports, firewall rules and remote-access settings.
@@ -161,7 +173,7 @@ Watchtower for **Android and iPhone is coming soon**. Until then, the **Phone** 
 ## Privacy
 
 - Everything runs **on your computer**. There are no accounts, no telemetry and no cloud scanning. The pasted-command and account-stealer checks read your Run box, shell history and script files locally, and nothing is uploaded.
-- The only network request is the optional **VirusTotal** lookup, which opens a web page with the file's SHA-256 hash.
+- The only network requests are the optional **VirusTotal** lookup, which opens a web page with the file's SHA-256 hash, and the **update check**, which asks GitHub for the latest release (nothing about your computer is sent; turn it off in Settings).
 - Scan results are stored only on your machine:
   - Windows: `C:\ProgramData\Watchtower`
   - Mac: `~/Library/Application Support/Watchtower`

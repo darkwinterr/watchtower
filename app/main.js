@@ -10,6 +10,8 @@ const WIN = process.platform === 'win32';
 const DEV = process.argv.includes('--dev');
 const MODE = process.argv.includes('--installer') ? 'installer' : process.argv.includes('--uninstall') ? 'uninstall' : 'app';
 const QUIET = process.argv.includes('--quiet');
+const BG = process.argv.includes('--background-scan');   // started by the scheduled scan task / launch agent
+const AFTER = process.argv.includes('--after-restart');  // started at sign-in while a "try without it" test is running
 const WINDIR = process.env.SystemRoot || 'C:\\Windows';
 const SYS32 = path.join(WINDIR, 'System32');
 // Portable copy (Watchtower-portable.zip): runs from any folder or USB stick, keeps its data beside it, installs nothing.
@@ -20,9 +22,9 @@ app.setAppUserModelId('Watchtower.App');
 if (DEV) app.setPath('userData', path.join(app.getPath('temp'), 'watchtower-dev'));
 else if (PORTABLE) app.setPath('userData', path.join(path.dirname(process.execPath), 'Data', 'electron'));
 if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
-nativeTheme.themeSource = 'dark';
-
 const engine = require('./engine/engine');
+const bg = require('./background');
+const update = require('./update');
 const installer = WIN && MODE !== 'app' ? require('./installer') : null;
 let win = null;
 
@@ -50,10 +52,25 @@ function gate() {
 
 // ------------------------------------------------------------------------------------------------ settings
 const SFILE = path.join(engine.DATA, 'settings.json');
-const DEFAULTS = { deep: true, autoDefender: true, scanOnStart: false, liveOnStart: true, reduceMotion: false, glow: true, notify: true, trusted: [], seenVersion: '' };
+const DEFAULTS = {
+  deep: true, autoDefender: true, scanOnStart: false, liveOnStart: true, reduceMotion: false, glow: true, notify: true, trusted: [], seenVersion: '',
+  theme: 'dark', checkUpdates: true, autoScan: 'off', autoScanTime: '12:00', lastAutoScan: '',
+};
+const THEMES = ['dark', 'light', 'system'];
 let settings = { ...DEFAULTS };
 try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SFILE, 'utf8')) }; } catch { /* first run */ }
+if (!THEMES.includes(settings.theme)) settings.theme = 'dark';
+nativeTheme.themeSource = settings.theme;
 function saveSettings() { try { fs.mkdirSync(engine.DATA, { recursive: true }); fs.writeFileSync(SFILE, JSON.stringify(settings, null, 1)); } catch { /* no access */ } }
+// Scheduled tasks need a fixed path, so they are only offered in the installed app (and on the Mac).
+const CAN_SCHEDULE = !DEV && !PORTABLE;
+
+// ------------------------------------------------------------------------------------------------ "try without it for one restart"
+const TFILE = path.join(engine.DATA, 'trials.json');
+const trials = () => { try { return JSON.parse(fs.readFileSync(TFILE, 'utf8')); } catch { return []; } };
+const saveTrials = (l) => { fs.mkdirSync(engine.DATA, { recursive: true }); fs.writeFileSync(TFILE, JSON.stringify(l, null, 1)); };
+// A restart happened if the computer started more than a couple of minutes after the test began.
+const restarted = (t) => bg.bootTime() > t.boot + 120000;
 
 // ------------------------------------------------------------------------------------------------ window (glass)
 function createWindow(page, query, size) {
@@ -122,11 +139,72 @@ ipcMain.on('wt:win', (_e, cmd) => {
   if (cmd === 'min') win.minimize(); else if (cmd === 'max') toggleMax(); else if (cmd === 'close') win.close();
 });
 const DEMO = DEV && process.env.WT_DEMO ? JSON.parse(fs.readFileSync(process.env.WT_DEMO, 'utf8')) : null;
-handle('wt:info', () => ({ version: VERSION, dev: DEV, portable: PORTABLE, demo: !!DEMO, admin: isAdmin(), electron: process.versions.electron, data: engine.DATA, platform: (DEV && process.env.WT_PLATFORM) || process.platform }));
+handle('wt:info', () => ({ version: VERSION, dev: DEV, portable: PORTABLE, canSchedule: CAN_SCHEDULE || !!DEMO, demoUpdate: DEMO && DEMO.__update, demoTrials: DEMO && DEMO.__trials, demo: !!DEMO, admin: DEMO ? true : isAdmin(), electron: process.versions.electron, data: DEMO ? (MAC ? '~/Library/Application Support/Watchtower' : 'C:\\ProgramData\\Watchtower') : engine.DATA, platform: (DEV && process.env.WT_PLATFORM) || process.platform }));
 handle('wt:settings', () => settings);
 handle('wt:setSettings', (patch) => {
-  for (const k of Object.keys(DEFAULTS)) if (k !== 'trusted' && patch && k in patch && typeof patch[k] === typeof DEFAULTS[k]) settings[k] = patch[k];
+  const fixed = ['trusted', 'autoScan', 'autoScanTime', 'lastAutoScan'];   // changed through their own calls
+  for (const k of Object.keys(DEFAULTS)) if (!fixed.includes(k) && patch && k in patch && typeof patch[k] === typeof DEFAULTS[k]) settings[k] = patch[k];
+  if (!THEMES.includes(settings.theme)) settings.theme = 'dark';
+  nativeTheme.themeSource = settings.theme;
   saveSettings(); return settings;
+});
+handle('wt:schedule', async (freq, time) => {
+  if (!CAN_SCHEDULE) return { ok: false, msg: PORTABLE ? 'Scheduled scans need the installed version; the portable copy can move, so it never sets anything up on the computer.' : 'Not available in development builds.' };
+  freq = ['off', 'daily', 'weekly'].includes(freq) ? freq : 'off';
+  time = /^([01]\d|2[0-3]):[0-5]\d$/.test(str(time)) ? time : '12:00';
+  const r = await bg.setSchedule(process.execPath, freq, time);
+  if (!r.ok) return r;
+  settings.autoScan = freq; settings.autoScanTime = time; saveSettings();
+  return { ok: true, msg: freq === 'off' ? 'Scheduled scans turned off.' : `Watchtower will scan ${freq === 'daily' ? 'every day' : 'every Monday'} at ${time} and alert you if something new turns up.`, settings };
+});
+
+// updates
+let updateInfo = null;
+async function checkUpdate() { updateInfo = await update.check(VERSION); if (updateInfo.available) send('wt:update', updateInfo); return updateInfo; }
+handle('wt:updateInfo', () => updateInfo);
+handle('wt:checkUpdate', async () => { const u = await checkUpdate(); return { ok: true, ...u, msg: u.available ? `Watchtower ${u.version} is available.` : `You have the newest version (${VERSION}).` }; });
+handle('wt:installUpdate', async () => {
+  const u = updateInfo && updateInfo.available ? updateInfo : await checkUpdate();
+  if (!u.available) return { ok: false, msg: 'You already have the newest version.' };
+  if (PORTABLE || !u.url) { shell.openExternal(u.page); return { ok: true, msg: 'Opened the download page. Replace this folder with the new portable zip.' }; }
+  const file = await update.download(u, (pct) => send('wt:updateProgress', pct));
+  if (MAC) { await shell.openPath(file); return { ok: true, msg: 'The new version is open in Finder. Drag Watchtower into Applications and choose Replace, then open it again.' }; }
+  try {
+    // Setup.exe /quiet replaces the installed copy and /relaunch opens it again afterwards.
+    const p = spawn(file, ['/quiet', '/relaunch'], { detached: true, stdio: 'ignore', windowsHide: true });
+    await new Promise((res, rej) => { p.once('spawn', res); p.once('error', rej); });
+    p.unref();
+  } catch { shell.openPath(file); return { ok: true, msg: 'Opened the new installer. Click Update to finish.' }; }
+  setTimeout(() => app.quit(), 400);
+  return { ok: true, msg: 'Installing the update. Watchtower will reopen in a moment.' };
+});
+
+// "try without it for one restart"
+handle('wt:trials', () => {
+  // A test whose item was already turned back on from Quarantine is over.
+  const live = new Set(engine.disabledList().map((d) => d.id));
+  const t = trials().filter((x) => live.has(x.id)); saveTrials(t);
+  return t.map((x) => ({ ...x, restarted: restarted(x) }));
+});
+handle('wt:trial', async (autorunId) => {
+  const l = engine.getLast(); const a = l && l.autoruns.find((x) => x.id === str(autorunId));
+  if (!a) return { ok: false, msg: 'That startup item is not in the last scan.' };
+  const r = await engine.disableAutorun(a);
+  if (!r.ok) return r;
+  const entry = engine.disabledList()[0];
+  saveTrials([{ id: entry.id, label: entry.label, at: new Date().toISOString(), boot: bg.bootTime() }, ...trials()]);
+  if (CAN_SCHEDULE) await bg.setAfterRestart(process.execPath, true);
+  return { ok: true, msg: `Turned off ${entry.label} for a test. Restart and use your computer as usual; Watchtower will ask afterwards whether everything still works.` };
+});
+handle('wt:trialDone', async (id, keepOff) => {
+  const t = trials().find((x) => x.id === str(id)); if (!t) return { ok: false, msg: 'That test is already finished.' };
+  let r = { ok: true, msg: `${t.label} stays off. You can still turn it back on from More › Quarantine.` };
+  if (!keepOff) r = await engine.undoDisabled(t.id);
+  if (!r.ok) return r;
+  if (!keepOff) r.msg = `Turned ${t.label} back on.`;
+  const rest = trials().filter((x) => x.id !== t.id); saveTrials(rest);
+  if (!rest.length && CAN_SCHEDULE) await bg.setAfterRestart(process.execPath, false);
+  return r;
 });
 handle('wt:last', () => DEMO || engine.getLast());
 handle('wt:report', async () => {
@@ -255,20 +333,78 @@ handle('wt:instLaunch', () => {
 
 // ------------------------------------------------------------------------------------------------ start
 let gateInfo = null;
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', (_e, argv) => {
+  if (argv.includes('--background-scan')) { send('wt:autoScan'); return; }   // already open: scan in the open window, don't pop it up
+  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else if (app.isReady() && MODE === 'app') openMain();
+});
+function openMain() {
+  if (MAC && app.dock) app.dock.show();
+  if (win) { win.show(); win.focus(); return; }
+  gateInfo = gate();
+  createWindow(gateInfo ? 'gate.html' : 'index.html', gateInfo ? { kind: gateInfo.kind } : {});
+  if (!gateInfo && !DEV && settings.checkUpdates) setTimeout(() => checkUpdate().catch(() => {}), 6000);
+}
+
+// Scheduled scan: no window. Scans, compares with the previous scan and only speaks up when something new and worth a look turned up.
+async function backgroundScan() {
+  if (MAC && app.dock) app.dock.hide();
+  if (gate()) { app.quit(); return; }
+  const prev = engine.getLast(); const known = new Set(((prev && prev.findings) || []).map((f) => f.id));
+  let res;
+  try { res = await engine.scan({ deep: settings.deep, trusted: settings.trusted }, () => {}); } catch { app.quit(); return; }
+  settings.lastAutoScan = new Date().toISOString(); saveSettings();
+  const fresh = res.findings.filter((f) => !f.trusted && !known.has(f.id) && ['threat', 'high', 'medium'].includes(f.sev));
+  const worst = fresh.find((f) => f.sev === 'threat') || fresh.find((f) => f.sev === 'high') || fresh[0];
+  const added = (res.changes || []).filter((c) => c.type === 'added' && ['Admin account', 'Root certificate', 'Startup', 'Extension'].includes(c.area));
+  // Only a warning sign that wasn't there last time; a known one would otherwise alert on every scan.
+  const badChecks = (w) => new Set(((w && w.checks) || []).filter((c) => c.level === 'bad').map((c) => c.name));
+  const before = badChecks(prev && prev.watch);
+  const spy = [...badChecks(res.watch)].some((n) => !before.has(n));
+  if (DEV) console.log('[background scan]', JSON.stringify({ fresh: fresh.map((f) => f.key || f.title), added: added.map((c) => c.area + ': ' + c.name), spy }));
+  if ((!fresh.length && !added.length && !spy) || !settings.notify || !Notification.isSupported()) { app.quit(); return; }
+  const title = worst && (worst.sev === 'threat' || worst.sev === 'high') ? 'Watchtower found something that needs a look' : spy ? 'Watchtower: signs that someone may be watching' : 'Watchtower: something changed on this computer';
+  const parts = [];
+  if (fresh.length) parts.push(fresh.length === 1 ? worst.title : `${fresh.length} new findings, including: ${worst.title}`);
+  if (added.length) parts.push(`New since the last scan: ${added.slice(0, 3).map((c) => `${c.area.toLowerCase()} "${c.name}"`).join(', ')}${added.length > 3 ? '…' : ''}`);
+  if (spy && !fresh.length) parts.push('Open "Am I being watched?" for details.');
+  const n = new Notification({ title, body: parts.join('\n').slice(0, 250) });
+  n.on('click', () => openMain());
+  n.show();
+  // Keep running a while so the alert can still be clicked, then leave quietly if it wasn't.
+  setTimeout(() => { if (!win) app.quit(); }, 15 * 60 * 1000);
+}
+
+// At sign-in while a "try without it" test is running: open only once the computer really has restarted.
+async function afterRestart() {
+  const live = new Set(engine.disabledList().map((d) => d.id));
+  const t = trials().filter((x) => live.has(x.id)); saveTrials(t);
+  if (!t.length) { await bg.setAfterRestart(process.execPath, false); app.quit(); return; }
+  if (!t.some(restarted)) { app.quit(); return; }
+  openMain();
+}
+
 app.whenReady().then(async () => {
   if (MAC) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]));
   if (MODE !== 'app') {
     if (QUIET && installer) {
       const o = { desktop: true, removeData: false, desktopDir: app.getPath('desktop') };
-      try { if (MODE === 'uninstall') await installer.uninstall(o, () => {}); else await installer.install(o, () => {}); app.exit(0); } catch (e) { console.error(e.message); app.exit(1); }
+      try {
+        if (MODE === 'uninstall') await installer.uninstall(o, () => {});
+        else {
+          const r = await installer.install(o, () => {});
+          // An update started from inside Watchtower asks to be reopened when it's done.
+          if (process.argv.includes('--relaunch') && r.exe) spawn(r.exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(r.exe) }).unref();
+        }
+        app.exit(0);
+      } catch (e) { console.error(e.message); app.exit(1); }
       return;
     }
     createWindow('installer.html', { mode: MODE }, [720, 500]);
     return;
   }
-  gateInfo = gate();
-  createWindow(gateInfo ? 'gate.html' : 'index.html', gateInfo ? { kind: gateInfo.kind } : {});
+  if (BG) return backgroundScan();
+  if (AFTER) return afterRestart();
+  openMain();
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { engine.stopPerf(); engine.cancelScan(); });

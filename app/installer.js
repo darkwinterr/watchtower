@@ -54,10 +54,11 @@ function listFiles(dir) {
   while (st.length) { const d = st.pop(); for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) st.push(f); else out.push(f); } }
   return out;
 }
+// Electron writes the shortcut with Watchtower's app ID, which Windows needs before it shows Watchtower's alerts.
 async function shortcut(lnk, target) {
   fs.mkdirSync(path.dirname(lnk), { recursive: true });
-  const r = await ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${psq(lnk)}); $s.TargetPath=${psq(target)}; $s.WorkingDirectory=${psq(path.dirname(target))}; $s.IconLocation=${psq(target + ',0')}; $s.Description='Security and speed scanner'; $s.Save()`);
-  if (r.code) throw new Error('Could not create the shortcut ' + lnk);
+  const ok = require('electron').shell.writeShortcutLink(lnk, exists(lnk) ? 'replace' : 'create', { target, cwd: path.dirname(target), icon: target, iconIndex: 0, description: 'Security and speed scanner', appUserModelId: 'Watchtower.App' });
+  if (!ok) throw new Error('Could not create the shortcut ' + lnk);
 }
 
 async function install({ desktop = true, desktopDir }, say) {
@@ -108,6 +109,8 @@ async function uninstall({ removeData = false, desktopDir }, say) {
   await stopIn([target]);
   say(35, 'Removing shortcuts');
   fs.rmSync(START_LNK, { force: true }); fs.rmSync(path.join(desktopDir, 'Watchtower.lnk'), { force: true }); fs.rmSync(OLD_START_LNK, { force: true });
+  say(45, 'Removing scheduled scans');
+  for (const t of ['Watchtower\\Scheduled scan', 'Watchtower\\After restart check']) await run(path.join(SYS32, 'schtasks.exe'), ['/Delete', '/TN', t, '/F']);
   say(55, 'Removing registry entries');
   await run(REG, ['delete', KEY, '/f', '/reg:64']); await run(REG, ['delete', UKEY, '/f', '/reg:64']);
   if (removeData) { say(70, 'Deleting scan history and quarantine'); try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in use */ } }

@@ -8,7 +8,7 @@ const SEV = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
 const SEVNAME = { threat: 'Threat', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' };
 const CATNAME = { defender: 'Defender', process: 'Process', autorun: 'Startup', hijack: 'Hijack', wmi: 'WMI', dll: 'DLL', file: 'File', network: 'Network', account: 'Account', cert: 'Certificate', browser: 'Browser', system: 'System', speed: 'Speed', extension: 'Extension', launch: 'Startup', profile: 'Profile', paste: 'Pasted command', stealer: 'Account stealer', secret: 'Exposed secret' };
 const fmtMB = (mb) => (mb == null ? '—' : mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB');
-const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; };
+const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; const d = Math.round(s / 86400); return d === 1 ? '1 day ago' : d + ' days ago'; };
 const base = (p) => String(p || '').split('\\').pop();
 const appName = (a) => { const s = String(a || '').replace(/#/g, '\\'); return s.includes('\\') ? base(s).replace(/\.exe$/i, '') : s.replace(/_[a-z0-9]{13}$/, '').replace(/^Microsoft(Windows)?\./, ''); };
 
@@ -154,8 +154,8 @@ const ringSeen = new Set();
 function ring(val, label, sub) {
   const r = 58; const c = 2 * Math.PI * r; const v = val == null ? 0 : val;
   const seen = ringSeen.has(label + v); ringSeen.add(label + v);
-  const col = val == null ? 'rgba(255,255,255,.3)' : v >= 85 ? '#5fe0a6' : v >= 60 ? '#ffbe55' : '#ff6b6b';
-  return `<div class="ring"><svg width="138" height="138" viewBox="0 0 138 138"><circle cx="69" cy="69" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/>
+  const col = val == null ? 'var(--faint)' : v >= 85 ? '#5fe0a6' : v >= 60 ? '#ffbe55' : '#ff6b6b';
+  return `<div class="ring"><svg width="138" height="138" viewBox="0 0 138 138"><circle cx="69" cy="69" r="${r}" fill="none" style="stroke:var(--line)" stroke-width="9"/>
     <circle class="arc" cx="69" cy="69" r="${r}" fill="none" stroke="${col}" style="color:${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${seen ? c * (1 - v / 100) : c}" data-off="${c * (1 - v / 100)}"/></svg>
     <div class="v"><b>${val == null ? '—' : v}</b><span>${esc(label)}</span></div></div>${sub || ''}`;
 }
@@ -337,7 +337,30 @@ function liveCells() {
 }
 
 // ------------------------------------------------------------------------------------------------ pages
+// Banners at the top of the dashboard: a new version, and "try without it" tests waiting for an answer.
+function banners() {
+  let h = '';
+  const u = S.update;
+  if (u && u.available) {
+    const how = S.info.portable ? 'Opens the download page for the new portable zip.' : isMac() ? 'Downloads the new version and opens it so you can drag it into Applications.' : 'Downloads and installs it, then reopens Watchtower. Takes about a minute.';
+    h += `<div class="card banner"><div class="bi">${ico('star')}</div><div class="grow"><b>Watchtower ${esc(u.version)} is available</b><span>You have ${esc(S.info.version)}. ${how}</span></div>
+      <div class="acts"><a class="btn" href="${esc(u.page)}" target="_blank">What changed</a><button class="btn primary" data-act="updateNow">${S.upPct != null ? `Downloading ${S.upPct}%` : 'Update now'}</button></div></div>`;
+  }
+  for (const t of S.trials || []) {
+    h += t.restarted
+      ? `<div class="card banner warm"><div class="bi">${ico('rocket')}</div><div class="grow"><b>Did everything work without ${esc(t.label)}?</b><span>You restarted after turning it off ${esc(ago(t.at))}. If nothing you use broke, keep it off for a quicker start.</span></div>
+        <div class="acts"><button class="btn" data-act="trialUndo" data-id="${esc(t.id)}">Something broke, turn it back on</button><button class="btn primary" data-act="trialKeep" data-id="${esc(t.id)}">Keep it off</button></div></div>`
+      : `<div class="card banner"><div class="bi">${ico('clock')}</div><div class="grow"><b>Testing without ${esc(t.label)}</b><span>Restart your ${PCNAME()} whenever it suits you and use it as usual. Watchtower will ask afterwards whether everything still works.</span></div>
+        <div class="acts"><button class="btn" data-act="trialUndo" data-id="${esc(t.id)}">Turn it back on now</button></div></div>`;
+  }
+  return h ? `<div class="banners">${h}</div>` : '';
+}
+
 PAGES.dashboard = () => {
+  if (S.scanning) return head('Dashboard', `Watchtower is looking through this ${PCNAME()}.`) + `<div class="grid">${scanCard()}</div>` + dashLive();
+  return banners() + dashMain();
+};
+const dashMain = () => {
   if (S.scanning) return head('Dashboard', `Watchtower is looking through this ${PCNAME()}.`) + `<div class="grid">${scanCard()}</div>` + dashLive();
   if (!S.res) {
     return `<div class="grid"><div class="card s12 hero">${LOGO}<div><h1>Let's check this ${PCNAME()}</h1><p>Watchtower looks for spyware, remote-access trojans, hidden startup tricks and anything slowing your ${PCNAME()} down, then shows exactly where each thing lives and how to fix it. Nothing is changed unless you click a fix.</p>
@@ -499,10 +522,11 @@ PAGES.startup = () => {
   `<div class="tools"><span class="chip ${S.f.startKind === 'all' ? 'on' : ''}" data-skind="all">All <span class="c">${all.length}</span></span>${kinds.map((k) => `<span class="chip ${S.f.startKind === k ? 'on' : ''}" data-skind="${k}">${k.replace(/ \(.+\)$/, '')}s${/\(/.test(k) ? ' ' + k.match(/\(.+\)/)[0] : ''} <span class="c">${all.filter((a) => a.kind === k).length}</span></span>`).join('')}</div>
   <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Command</th><th>Signed by</th><th class="r">RAM</th><th>Flag</th><th></th></tr></thead><tbody>
   ${list.map((a) => { const f = fids.get(a.id); return `<tr title="${esc((a.reasons || []).join('\n'))}"><td><div class="nm">${iconImg(a.exe)}<span class="ell">${esc(a.display || a.name)}</span>${a.enabled === false ? '<span class="tag">disabled</span>' : ''}</div></td>
-    <td class="faint">${esc(a.kind)}</td><td class="path ell" style="max-width:380px">${esc(a.command || '')}</td>
+    <td class="faint">${esc(a.kind)}</td><td class="path ell" style="max-width:260px">${esc(a.command || '')}</td>
     <td class="ell" style="max-width:150px">${a.sigStatus === 'missing' ? '<span style="color:var(--medium)">file missing</span>' : a.os ? `<span class="faint">${isMac() ? 'Apple' : 'Windows'}</span>` : a.sigStatus === 'Valid' ? esc(a.signer) : '<span style="color:var(--medium)">Not signed</span>'}</td>
     <td class="r num">${a.memMB ? fmtMB(a.memMB) : '—'}</td><td>${sevTag(a.sev)}</td>
     <td><div class="rowacts">${a.exe && a.sigStatus !== 'missing' ? `<button class="btn sm" data-act="reveal" data-p="${esc(a.target || a.exe)}">${ico('folder')}</button>` : ''}${!isMac() && (a.kind === 'Run key' || a.kind === 'Service' || a.kind === 'Driver') ? `<button class="btn sm" data-act="regedit" data-k="${esc(a.location)}">${ico('list')}</button>` : ''}
+      ${canDisable(a) ? `<button class="btn sm" data-act="trialAuto" data-id="${a.id}" data-n="${esc(a.display || a.name)}" title="Turn it off until you've restarted and checked that nothing broke">Try without it</button>` : ''}
       ${canDisable(a) ? `<button class="btn sm danger" data-act="disableAuto" data-id="${a.id}" data-fid="${f ? f.id : ''}" data-n="${esc(a.display || a.name)}">Disable</button>` : ''}</div></td></tr>`; }).join('')}
   </tbody></table></div></div>`;
 };
@@ -592,7 +616,12 @@ PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming s
 PAGES.adblock = () => head('Ad-blocker', '') + `<div class="card soonbox">${LOGO}<h1 style="margin:0 0 6px">Coming soon</h1><p class="sub" style="max-width:520px;margin:0 auto">A system-wide blocker for ads, trackers and known malware sites, built into Watchtower. It isn't ready yet.</p></div>`;
 
 PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
-  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.2</h3><ul>
+  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.3</h3><ul>
+    <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
+    <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
+    <li><b>Updates in one click.</b> Watchtower tells you when a new version is out and installs it for you.</li>
+    <li><b>Light theme.</b> Dark, light, or follow your system, in Settings.</li>
+  </ul><h3>Version 3.2</h3><ul>
     <li><b>Am I being watched?</b> One page (More › Am I being watched?) that checks for spyware, remote-control apps, remote access, other admins, camera and mic use, account stealers, traffic interception and extensions that can read every site, with safety tips.</li>
     <li><b>Share a private report.</b> Save an HTML report with your names, computer name, home folders, emails and IP addresses removed, to ask a friend or a forum for help.</li>
     <li><b>Portable version.</b> Watchtower-portable.zip runs from a folder or USB stick without installing, so you can check a friend's PC.</li>
@@ -618,17 +647,24 @@ PAGES.settings = () => {
   const st = S.settings;
   const sw = (k, label, desc) => `<div class="set"><div class="grow"><b>${label}</b><span>${desc}</span></div><div class="sw ${st[k] ? 'on' : ''}" data-set="${k}"></div></div>`;
   const trusted = S.res ? S.res.findings.filter((f) => f.trusted) : [];
-  return head('Settings', '') + `<div class="grid row-eq"><div class="card pad s6"><h2>Scanning</h2>
+  const seg = (act, cur, opts, off) => `<div class="seg${off ? ' off' : ''}">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}"${off ? ' disabled' : ''}>${l}</button>`).join('')}</div>`;
+  const canS = S.info.canSchedule;
+  return head('Settings', '') + `<div class="grid row-eq"><div class="card pad s6"><h2>Automatic</h2>
+    <div class="set"><div class="grow"><b>Scheduled scans</b><span>${canS ? `Scans in the background, even when Watchtower is closed, and alerts you only if something new turns up.${st.lastAutoScan ? ` Last one: ${esc(ago(st.lastAutoScan))}.` : ''}` : S.info.portable ? 'Only in the installed version. The portable copy never sets anything up on the computer.' : 'Not available in this build.'}</span></div>
+      ${seg('sched', st.autoScan, [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly']], !canS)}<input type="time" class="input timein" data-schedtime value="${esc(st.autoScanTime)}"${!canS || st.autoScan === 'off' ? ' disabled' : ''}></div>
+    <div class="set"><div class="grow"><b>Check for updates</b><span>When Watchtower opens, ask GitHub whether a newer version is out. Nothing about your ${PCNAME()} is sent.</span></div><button class="btn sm" data-act="checkUpdate">Check now</button><div class="sw ${st.checkUpdates ? 'on' : ''}" data-set="checkUpdates"></div></div>
+    <div class="set"><div class="grow"><b>Theme</b><span>Dark, light, or follow ${isMac() ? 'macOS' : 'Windows'}.</span></div>${seg('theme', st.theme, [['dark', 'Dark'], ['light', 'Light'], ['system', 'System']])}</div></div>
+  <div class="card pad s6"><h2>Scanning</h2>
     ${sw('deep', 'Deep scan', 'Also checks loaded DLLs, recently dropped files and every signature. Takes about two minutes.')}
     ${sw('autoDefender', 'Double-check with Defender', 'After each scan, ask Microsoft Defender to scan every flagged file.')}
     ${sw('scanOnStart', 'Scan when Watchtower opens', 'Start a scan automatically each time you open the app.')}
-    ${sw('notify', 'Notify when a scan finishes', 'Shows a Windows notification if Watchtower is in the background.')}</div>
-  <div class="card pad s6"><h2>Look & feel</h2>
+    ${sw('notify', 'Notifications', `Tell you when a scan finishes in the background, and when a scheduled scan finds something new.`)}</div></div>
+  <div class="grid row-eq"><div class="card pad s6"><h2>Look & feel</h2>
     ${sw('liveOnStart', 'Live performance graphs', 'Sample CPU, memory, disk, GPU and network once a second.')}
     ${sw('glow', 'Glows', 'Soft light around scores, graphs and highlighted cards.')}
     ${sw('reduceMotion', 'Reduce motion', 'Turn off animations.')}
-    <div class="foot kv"><span>Version</span><span>${esc(S.info.version)} · Electron ${esc(S.info.electron)}</span><span>Running as admin</span><span>${S.info.admin ? 'Yes' : 'No'}</span><span>Data folder</span><span class="mono">${esc(S.info.data)}</span></div></div></div>
-  <div class="grid"><div class="card s12"><div class="pad" style="padding-bottom:4px"><h2>Trusted items (${trusted.length})</h2></div><div class="list">${trusted.length ? trusted.map((f) => findingHtml(f)).join('') : '<div class="empty">Nothing trusted yet. Use "I trust this" on a finding to hide it from the scores.</div>'}</div></div></div>`;
+    <div class="foot kv"><span>Version</span><span>${esc(S.info.version)} · Electron ${esc(S.info.electron)}</span><span>Running as admin</span><span>${S.info.admin ? 'Yes' : 'No'}</span><span>Data folder</span><span class="mono">${esc(S.info.data)}</span></div></div>
+  <div class="card s6"><div class="pad" style="padding-bottom:4px"><h2>Trusted items (${trusted.length})</h2></div><div class="list">${trusted.length ? trusted.map((f) => findingHtml(f)).join('') : '<div class="empty">Nothing trusted yet. Use "I trust this" on a finding to hide it from the scores.</div>'}</div></div></div>`;
 };
 
 // ------------------------------------------------------------------------------------------------ events
@@ -683,6 +719,31 @@ document.addEventListener('click', async (e) => {
       if (r && r.ok) { const row = a.closest('tr'); if (row) { row.style.opacity = '.4'; a.remove(); } }
       break;
     }
+    case 'trialAuto': {
+      if (!(await confirmBox(`Try ${isMac() ? 'your Mac' : 'Windows'} without ${d.n}?`, `It's turned off now. Restart whenever it suits you and use your ${PCNAME()} as usual; afterwards Watchtower asks whether everything still worked, and puts it back with one click if not.`, 'Turn it off for a test', false))) break;
+      const r = report(await busy(a, () => wt.trial(d.id)));
+      if (r && r.ok) { S.trials = await wt.trials(); const row = a.closest('tr'); if (row) { row.style.opacity = '.4'; row.querySelectorAll('[data-act=trialAuto],[data-act=disableAuto]').forEach((x) => x.remove()); } }
+      break;
+    }
+    case 'trialKeep': case 'trialUndo': {
+      const r = report(await busy(a, () => wt.trialDone(d.id, d.act === 'trialKeep')));
+      if (r && r.ok) { S.trials = await wt.trials(); S.q = null; softRender(); }
+      break;
+    }
+    case 'updateNow': {
+      if (S.upPct != null) break;
+      S.upPct = 0; softRender();
+      const r = report(await wt.installUpdate());
+      S.upPct = null; if (!r || !r.ok || isMac() || S.info.portable) softRender();
+      break;
+    }
+    case 'checkUpdate': {
+      const r = await busy(a, () => wt.checkUpdate());
+      if (r.available) { S.update = r; toast(r.msg + ' See the Dashboard to install it.', 'info'); } else report(r);
+      break;
+    }
+    case 'sched': return setSchedule(d.v, S.settings.autoScanTime);
+    case 'theme': S.settings = await wt.setSettings({ theme: d.v }); applySettings(); return softRender();
     case 'restore': report(await wt.restore(d.id)); S.q = null; softRender(); break;
     case 'deleteQ': if (await confirmBox(`Delete ${d.n} permanently?`, 'This can\'t be undone.', 'Delete')) { report(await wt.deleteQ(d.id)); S.q = null; softRender(); } break;
     case 'undo': report(await wt.undo(d.id)); S.q = null; softRender(); break;
@@ -696,11 +757,26 @@ document.addEventListener('input', (e) => {
   S.f[k] = e.target.value; clearTimeout(inTimer);
   inTimer = setTimeout(() => { const pos = e.target.selectionStart; softRender(); const el = $(`[data-in="${k}"]`); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }, 160);
 });
+async function setSchedule(freq, time) {
+  const r = report(await wt.schedule(freq, time));
+  if (r && r.ok) S.settings = r.settings;
+  softRender();
+}
+document.addEventListener('change', (e) => { if (e.target.matches('[data-schedtime]') && e.target.value) setSchedule(S.settings.autoScan, e.target.value); });
+wt.onUpdate((u) => { const first = !S.update; S.update = u; if (S.page === 'dashboard' && !S.scanning) softRender(); if (first) toast(`Watchtower ${u.version} is available. Update from the Dashboard.`, 'info'); });
+wt.onUpdateProgress((p) => { S.upPct = p; const b = $('[data-act=updateNow]'); if (b) b.textContent = p >= 100 ? 'Installing…' : `Downloading ${p}%`; });
+// A scheduled scan fired while Watchtower was open: run it here instead.
+wt.onAutoScan(() => { if (!S.scanning) startScan(); });
+const lightQ = matchMedia('(prefers-color-scheme: light)');
+lightQ.addEventListener('change', () => applySettings(true));
 wt.onMax((m) => document.body.classList.toggle('max', m));
 window.addEventListener('resize', () => { moveInk(); drawCharts(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'F5') { e.preventDefault(); startScan(); } });
 
-function applySettings() {
+function applySettings(themeOnly) {
+  // main.js sets the system theme source from Settings, so this media query already reflects Dark / Light / System.
+  document.body.classList.toggle('light', lightQ.matches);
+  if (themeOnly) { drawCharts(); return; }
   document.body.classList.toggle('mac', isMac());
   document.body.classList.toggle('shot', !!S.info.demo);
   document.body.classList.toggle('noglow', !S.settings.glow);
@@ -710,7 +786,9 @@ function applySettings() {
 
 // ------------------------------------------------------------------------------------------------ boot
 (async () => {
-  [S.info, S.settings, S.res] = await Promise.all([wt.info(), wt.settings(), wt.last()]);
+  [S.info, S.settings, S.res, S.trials, S.update] = await Promise.all([wt.info(), wt.settings(), wt.last(), wt.trials(), wt.updateInfo()]);
+  if (S.info.demo && S.info.demoUpdate) S.update = S.info.demoUpdate;
+  if (S.info.demo && S.info.demoTrials) S.trials = S.info.demoTrials;
   applySettings();
   render(); animateRings();
   const mo = new MutationObserver(() => animateRings()); mo.observe($('#main'), { childList: true });

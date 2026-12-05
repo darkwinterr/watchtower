@@ -1,7 +1,7 @@
 {
   "name": "watchtower-build",
   "private": true,
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Build tooling for Watchtower. The app itself lives in app/.",
   "license": "MIT",
   "scripts": {
@@ -19,7 +19,11 @@
     "productName": "Watchtower",
     "copyright": "Copyright © 2026 darkwinterr",
     "asar": false,
-    "directories": { "app": "app", "output": "dist", "buildResources": "assets" },
+    "directories": {
+      "app": "app",
+      "output": "dist",
+      "buildResources": "assets"
+    },
     "mac": {
       "target": "dir",
       "icon": "assets/icon.png",

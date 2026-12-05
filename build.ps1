@@ -8,6 +8,20 @@ $app = Join-Path $dist 'Watchtower'
 $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 New-Item -ItemType Directory -Force $build, $dist | Out-Null
 
+# Code signing: only when the WIN_CERT_PFX (base64 .pfx) and WIN_CERT_PASSWORD secrets are set. See SIGNING.md.
+$pfx = $null
+if ($env:WIN_CERT_PFX) {
+    $pfx = Join-Path $build 'cert.pfx'
+    [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX))
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
+}
+function Sign-File($file) {
+    if (-not $pfx) { return }
+    & $signtool.FullName sign /f $pfx /p $env:WIN_CERT_PASSWORD /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d Watchtower $file
+    if ($LASTEXITCODE) { throw "Signing failed: $file" }
+}
+
 # 1. Electron runtime
 $el = Join-Path $build 'electron'
 if (-not (Test-Path "$el\electron.exe")) {
@@ -36,6 +50,7 @@ Copy-Item (Join-Path $root 'app\icon.ico') "$app\Watchtower.ico"
 if ($LASTEXITCODE) { throw 'rsrc build failed' }
 & "$build\rsrc.exe" "$app\Watchtower.exe" (Join-Path $root 'app\icon.ico') --admin
 if ($LASTEXITCODE) { throw 'rsrc failed' }
+Sign-File "$app\Watchtower.exe"
 
 # 4. Setup.exe with the app embedded
 $payload = Join-Path $build 'payload.zip'
@@ -47,6 +62,7 @@ $setupExe = Join-Path $dist 'Watchtower-Setup.exe'
     "-resource:$payload,payload.zip" -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:Microsoft.CSharp.dll -r:System.Management.dll `
     (Join-Path $root 'setup\Setup.cs')
 if ($LASTEXITCODE) { throw 'Setup build failed' }
+Sign-File $setupExe
 '{0}  {1:N1} MB' -f $setupExe, ((Get-Item $setupExe).Length / 1MB)
 
 # 5. Portable zip: the same app plus portable.txt, so it runs from any folder or USB stick without installing.
@@ -59,3 +75,4 @@ Set-Content -Encoding utf8 (Join-Path $pdir 'Watchtower\portable.txt') "Portable
 Remove-Item -Force $portable -ErrorAction SilentlyContinue
 [IO.Compression.ZipFile]::CreateFromDirectory($pdir, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
 '{0}  {1:N1} MB' -f $portable, ((Get-Item $portable).Length / 1MB)
+if ($pfx) { Remove-Item -Force $pfx }

@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld('wt', {
   mp: inv('wt:mp'), clean: inv('wt:clean'), quarantine: inv('wt:quarantine'), restore: inv('wt:restore'),
   deleteQ: inv('wt:deleteQ'), undo: inv('wt:undo'), uninstall: inv('wt:uninstall'), icon: inv('wt:icon'),
   perf: inv('wt:perf'), onPerf: on('wt:perfSample'),
+  schedule: inv('wt:schedule'), onAutoScan: on('wt:autoScan'),
+  updateInfo: inv('wt:updateInfo'), checkUpdate: inv('wt:checkUpdate'), installUpdate: inv('wt:installUpdate'), onUpdate: on('wt:update'), onUpdateProgress: on('wt:updateProgress'),
+  trials: inv('wt:trials'), trial: inv('wt:trial'), trialDone: inv('wt:trialDone'),
   gate: inv('wt:gate'), elevate: inv('wt:elevate'), launch: inv('wt:launch'),
   inst: { info: inv('wt:instInfo'), run: inv('wt:instRun'), onProgress: on('wt:instProgress'), launch: inv('wt:instLaunch') },
 });

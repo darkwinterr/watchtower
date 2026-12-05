@@ -16,8 +16,8 @@ static class Setup
     [STAThread]
     static int Main(string[] args)
     {
-        bool quiet = false;
-        foreach (string a in args) { string s = a.ToLowerInvariant(); if (s == "/quiet" || s == "/s" || s == "--quiet" || s == "/silent") quiet = true; }
+        bool quiet = false, relaunch = false;
+        foreach (string a in args) { string s = a.ToLowerInvariant(); if (s == "/quiet" || s == "/s" || s == "--quiet" || s == "/silent") quiet = true; if (s == "/relaunch" || s == "--relaunch") relaunch = true; }
 
         string tmp = Path.Combine(Path.GetTempPath(), "WatchtowerSetup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         Exception err = null;
@@ -48,7 +48,7 @@ static class Setup
         int code = 0;
         try
         {
-            var psi = new ProcessStartInfo(Path.Combine(tmp, "Watchtower.exe"), quiet ? "--installer --quiet" : "--installer") { UseShellExecute = false, WorkingDirectory = tmp };
+            var psi = new ProcessStartInfo(Path.Combine(tmp, "Watchtower.exe"), (quiet ? "--installer --quiet" : "--installer") + (relaunch ? " --relaunch" : "")) { UseShellExecute = false, WorkingDirectory = tmp };
             using (var p = Process.Start(psi)) { p.WaitForExit(); code = p.ExitCode; }
         }
         catch (Exception e)

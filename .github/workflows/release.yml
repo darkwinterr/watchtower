@@ -18,8 +18,28 @@ jobs:
       - run: npm ci
       - name: Smoke test (real scan)
         run: node scripts/smoke.js
+        env: { WT_DATA: '${{ runner.temp }}/watchtower-smoke' }
+      - name: Screenshots of the real app
+        continue-on-error: true
+        shell: pwsh
+        env:
+          WT_DATA: ${{ runner.temp }}/watchtower-smoke
+          WT_SHOT: ${{ runner.temp }}/shots
+          WT_PAGES: dashboard,threats,watched,startup,settings
+        run: |
+          node node_modules/electron/install.js
+          $p = Start-Process -PassThru -FilePath node_modules\electron\dist\electron.exe -ArgumentList 'app','--dev'
+          if (-not $p.WaitForExit(120000)) { $p.Kill() }
+          Get-ChildItem $env:WT_SHOT
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-screenshots, path: '${{ runner.temp }}/shots', if-no-files-found: ignore }
       - name: Build Watchtower-Setup.exe
         shell: pwsh
+        # Signing turns on by itself once these secrets exist (see SIGNING.md); without them the build is unsigned.
+        env:
+          WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         run: ./build.ps1
       - uses: actions/upload-artifact@v4
         with:
@@ -38,7 +58,29 @@ jobs:
       - run: npm ci
       - name: Smoke test (real scan)
         run: node scripts/smoke.js
+        env: { WT_DATA: '${{ runner.temp }}/watchtower-smoke' }
+      - name: Screenshots of the real app
+        continue-on-error: true
+        env:
+          WT_DATA: ${{ runner.temp }}/watchtower-smoke
+          WT_SHOT: ${{ runner.temp }}/shots
+          WT_PAGES: dashboard,threats,watched,startup,settings
+        run: |
+          node node_modules/electron/install.js
+          node_modules/electron/dist/Electron.app/Contents/MacOS/Electron app --dev & PID=$!
+          for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 2; done
+          kill $PID 2>/dev/null || true
+          ls -l "$WT_SHOT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-screenshots, path: '${{ runner.temp }}/shots', if-no-files-found: ignore }
       - name: Build Watchtower-mac.dmg
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/build-mac.sh
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/Watchtower-mac.dmg, if-no-files-found: error }
@@ -49,7 +91,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { name: windows, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: out }
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
