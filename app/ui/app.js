@@ -132,7 +132,7 @@ function openMore() {
 function go(page) {
   const m = $('.menu'); if (m) m.remove();
   if (S.page === page) return;
-  S.page = page; render(); $('#main').scrollTop = 0;
+  S.page = page; $('#main').classList.remove('still'); render(); $('#main').scrollTop = 0;
 }
 
 // ------------------------------------------------------------------------------------------------ render
@@ -144,8 +144,10 @@ function render() {
   afterRender();
 }
 function afterRender() { hydrateIcons(); drawCharts(); }
-function softRender() { // keep scroll position and open details
-  const y = $('#main').scrollTop; render(); $('#main').scrollTop = y;
+// Keeps scroll position and open details. It redraws the page you're already on, so the page and cards
+// must not play their "fade in" again: on the ad blocker page that ran every few seconds and looked like flicker.
+function softRender() {
+  const m = $('#main'); const y = m.scrollTop; m.classList.add('still'); render(); m.scrollTop = y;
 }
 const head = (title, sub, right = '') => `<div class="ph"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="grow"></div>${right}</div>`;
 const needScan = (what) => `<div class="card"><div class="empty"><div class="big">No scan yet</div>Run a scan to see ${what}.<div style="margin-top:14px"><button class="btn primary" data-act="scan">${ico('scan')} Scan now</button></div></div></div>`;

@@ -73,6 +73,8 @@ main{position:fixed;top:var(--top);left:0;right:0;bottom:0;overflow:auto;padding
 body:not(.noglow) .card:hover{box-shadow:inset 0 1px 0 var(--hi),0 10px 30px rgba(0,0,0,.16),var(--glow)}
 .grid>.card:nth-child(2){animation-delay:.04s}.grid>.card:nth-child(3){animation-delay:.08s}.grid>.card:nth-child(4){animation-delay:.12s}.grid>.card:nth-child(5){animation-delay:.16s}.grid>.card:nth-child(n+6){animation-delay:.2s}
 @keyframes cardIn{from{opacity:0;transform:translateY(10px) scale(.99)}}
+/* redrawing the same page (live updates): no entrance animation, or the whole page blinks */
+#main.still .page,#main.still .card{animation:none}
 .pad{padding:18px 20px}
 .card>.fill{flex:1;min-height:0}
 .card .foot{margin-top:auto;padding-top:12px}
