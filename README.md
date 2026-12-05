@@ -25,6 +25,39 @@ A free glass-style security and speed scanner for <b>Windows</b> and <b>macOS</b
 
 All versions are on the [Releases](https://github.com/darkwinterr/watchtower/releases) page.
 
+## Mac security vs Windows security
+
+Both systems come with good protection built in, but it works differently, and neither one shows you the whole picture.
+
+| | Windows 10 / 11 | macOS |
+|---|---|---|
+| **Built-in antivirus** | **Microsoft Defender**: real-time scanning, manual quick/full/offline scans, and a history you can look at | **XProtect**: runs silently in the background. There's no scan button and no list of what it checked |
+| **Blocking unknown apps** | **SmartScreen** warns about new, unsigned downloads (Windows 11 can also use Smart App Control) | **Gatekeeper** only opens apps that are signed and notarized by Apple unless you allow them |
+| **Protecting the system itself** | **UAC** asks before changes that need admin rights. Memory integrity and Secure Boot protect the core of Windows | **System Integrity Protection** and a sealed, signed system volume stop even admin accounts from changing system files |
+| **Camera, mic and privacy** | Privacy settings per app, plus a record of which apps used the camera, mic and location | Apps must ask first for the camera, mic, screen recording and your files. The history is kept private |
+| **Firewall** | On by default | Off by default |
+| **Disk encryption** | BitLocker (Pro) or Device Encryption (many Home PCs) | FileVault |
+| **Where most attacks come from** | Windows is the biggest target: malware, fake downloads, hidden startup items, remote-access tools, and "paste this command" (ClickFix) tricks | Fewer viruses, but a growing number of password and crypto-wallet stealers, fake app installers, adware, and the same "paste this into Terminal" tricks |
+
+**What they have in common:** both are good at stopping *known* malware, but neither tells you clearly what starts with your computer, which browser extensions can read every site, who has remote access, whether someone set up spyware on purpose, or what's slowing everything down. Both still let *you* run something harmful if a website tricks you into it.
+
+## What Watchtower adds on top
+
+Watchtower doesn't replace Defender or XProtect. It works next to them and shows you everything they don't, in plain language, with a button to fix each thing:
+
+| | On Windows | On Mac |
+|---|---|---|
+| **Finds hidden startup items** | Run keys, Startup folder, scheduled tasks (including hidden ones), services, drivers, WMI tricks | Launch agents, launch daemons, login items, kernel and system extensions |
+| **Checks your built-in protection** | Defender, real-time protection, tamper protection, firewall, Defender exclusions | Gatekeeper, SIP, FileVault, firewall, XProtect |
+| **Double-checks suspicious files** | Asks Microsoft Defender to scan just the flagged files, or a VirusTotal hash lookup | VirusTotal hash lookup and code-signature checks |
+| **Catches hijacked settings** | IFEO, Winlogon, AppInit, proxy and DNS changes, added root certificates | Configuration profiles, proxy and DNS changes, added root certificates |
+| **Spots spying** | Stalkerware, remote-control apps, other admin accounts, camera and mic use, extensions that can read every site | The same checks, using the Mac's own settings |
+| **Stops pasted-command attacks** | Reads the Run box and PowerShell history | Reads the Terminal (shell) history |
+| **Blocks ads and scam sites everywhere** | One switch for every browser and app | One switch for every browser and app |
+| **Speeds things up** | Live CPU, memory, disk, GPU and network, heaviest apps, junk cleaning, startup load | Live CPU, memory, disk and network, heaviest apps, startup load |
+
+Every fix can be undone from **More › Quarantine**, and a scan never changes anything on its own.
+
 ## What it checks
 
 ### 🛡️ Ad blocker for the whole computer
