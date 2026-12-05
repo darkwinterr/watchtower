@@ -185,6 +185,29 @@ Click a finding to see **why** it was flagged and **where it lives**. Then use t
 
 > 💡 Not sure about something? Search its name, check it on VirusTotal, and use **Disable startup** rather than deleting it. Disabling can always be undone.
 
+#### Which button should I use?
+
+| If you want to… | Use | What happens |
+|---|---|---|
+| Stop something right now, just this once | **End process** | It closes, but the file stays. It can start again next time you restart. |
+| Get rid of something you think is malware | **Quarantine** | Watchtower ends it if it's running and moves the file into a locked folder where it can't run. You can still restore it. |
+| Stop something starting with your computer, but you're not sure what it is | **Disable startup** | The safest choice. Nothing is deleted, and you can turn it back on from **More › Quarantine**. |
+| Remove something for good | **Quarantine**, then **Delete** in **More › Quarantine** | Deleting can't be undone, so wait a few days first to make sure nothing broke. |
+| Stop seeing a warning about something you know is fine | **I trust this** | It won't count against your score anymore. |
+
+For real malware, the usual order is **Quarantine**, then **Disable startup** if it also starts with your computer, then run a **Defender quick scan**.
+
+#### Not everything flagged is malware
+
+Watchtower shows you everything unusual, not only viruses, so most findings on a normal computer are harmless. A finding tells you *why* it was flagged. Read that before deciding:
+
+- **Orange and blue findings are usually fine** if you recognise the app: a game launcher that starts with your computer, a remote-desktop tool you installed, a script you wrote yourself.
+- **Old commands in your PowerShell or Terminal history** are flagged if they download and run something. If you remember running it (an installer like Spicetify or Homebrew), it's fine. If a website told you to paste it to "verify you're human", treat it as an attack and run a full scan.
+- **Red findings deserve a closer look.** Click **Check with Defender** and **VirusTotal** first. If both say it's clean and you know the app, press **I trust this**.
+- **A finding about a program that's no longer running** (it says the process has exited) is just a record of what was there during the scan. Run a new scan to see if it's back.
+
+If you're unsure, click **Share a private report** and ask someone you trust, or open an issue here.
+
 ### 4. Speed up your computer
 ![Speed](docs/img/speed.png)
 

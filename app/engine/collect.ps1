@@ -144,13 +144,13 @@ foreach ($p in Get-CimInstance Win32_Process) {
     $owner = "$($owners[[int]$p.ProcessId])"
     [void]$procs.Add([ordered]@{
         pid = [int]$p.ProcessId; ppid = [int]$p.ParentProcessId; name = $p.Name
-        path = $p.ExecutablePath; cmd = $p.CommandLine; started = (T $p.CreationDate)
+        path = ($p.ExecutablePath -replace '^\\\\\?\\(?!UNC\\)|^\\\?\?\\', ''); cmd = $p.CommandLine; started = (T $p.CreationDate)
         window = $hasWin; title = $title; session = [int]$p.SessionId; owner = $owner
         memMB = [math]::Round($p.WorkingSetSize / 1MB, 1); privMB = [math]::Round($p.PrivatePageCount / 1MB, 1)
         cpu = $cpuPct[[int]$p.ProcessId]; threads = [int]$p.ThreadCount; handles = [int]$p.HandleCount
         ioMB = [math]::Round(($p.ReadTransferCount + $p.WriteTransferCount) / 1MB); priority = $prio
     })
-    Info $p.ExecutablePath
+    Info ($p.ExecutablePath -replace '^\\\\\?\\(?!UNC\\)|^\\\?\?\\', '')
 }
 $out.processes = $procs
 
@@ -212,7 +212,8 @@ foreach ($t in @(Get-ScheduledTask)) {
     $trig = @($t.Triggers | ForEach-Object { ($_.CimClass.CimClassName -replace '^MSFT_Task', '' -replace 'Trigger$', '') }) -join ', '
     foreach ($a in @($t.Actions)) {
         if ($a.Execute) {
-            AddAuto 'Scheduled task' $t.TaskPath $t.TaskName ("`"$($a.Execute)`" $($a.Arguments)").Trim() ("$($t.State)" -ne 'Disabled') @{
+            # Some tasks (Google's updater, for one) already store the program path in quotes: don't quote it twice.
+            AddAuto 'Scheduled task' $t.TaskPath $t.TaskName ("`"$("$($a.Execute)".Trim().Trim('"'))`" $($a.Arguments)").Trim() ("$($t.State)" -ne 'Disabled') @{
                 taskPath = $t.TaskPath; author = "$($t.Author)"; hiddenTask = [bool]$t.Settings.Hidden; runAs = "$($t.Principal.UserId)"
                 runLevel = "$($t.Principal.RunLevel)"; triggers = $trig; registered = "$($t.Date)" }
         }

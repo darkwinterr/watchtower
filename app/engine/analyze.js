@@ -45,11 +45,15 @@ const lc = (s) => (s || '').toLowerCase();
 const base = (p) => lc(path.win32.basename(p || ''));
 const hashId = (s) => crypto.createHash('sha1').update(lc(s)).digest('hex').slice(0, 12);
 
+// Windows sometimes reports a program's path with a "\\?\" or "\??\" prefix (for example
+// \\?\C:\WINDOWS\system32\conhost.exe). It's the same file, so strip the prefix before comparing
+// folders: otherwise the real conhost.exe looked like it was running "from the wrong folder".
+function winPath(p) { return typeof p === 'string' ? p.replace(/^\\\\\?\\(?!UNC\\)|^\\\?\?\\/, '') : p; }
 function makeCtx(raw) {
   const fi = {};
-  for (const [k, v] of Object.entries(raw.files_info || {})) fi[k.toLowerCase()] = v;
+  for (const [k, v] of Object.entries(raw.files_info || {})) fi[lc(winPath(k))] = v;
   const windir = lc(raw.windir || 'C:\\Windows');
-  const info = (p) => (p ? fi[lc(p)] : null) || null;
+  const info = (p) => (p ? fi[lc(winPath(p))] : null) || null;
   const isOS = (i) => !!(i && i.os);
   const valid = (i) => !!(i && i.status === 'Valid');
   const msSigned = (i) => valid(i) && /microsoft/i.test(i.signer || '');
@@ -181,7 +185,7 @@ function analyze(raw, opts = {}) {
   }
 
   // -------------------------------------------------- processes
-  const procs = raw.processes || [];
+  const procs = (raw.processes || []).map((p) => (p.path ? { ...p, path: winPath(p.path) } : p));
   const byPid = new Map(procs.map((p) => [p.pid, p]));
   const conns = raw.connections || [];
   const remoteByPid = {};
@@ -291,7 +295,10 @@ function analyze(raw, opts = {}) {
     if (rt) reasons.push(['medium', `${rt} (remote-control software) starts automatically.`]);
     if (isTask) {
       if (msTask && i && !i.os && !ctx.msSigned(i) && !missing && i.exists !== false) reasons.push([ctx.valid(i) ? 'medium' : 'high', `This task hides among Windows' own tasks (${a.taskPath}) but runs a non-Microsoft program.`]);
-      if (a.hiddenTask && !msTask && !ctx.trustedSys(i)) reasons.push(['medium', 'The task is marked hidden, so it does not show in Task Scheduler by default.']);
+      // Updaters (Google, Microsoft Edge, Adobe...) hide their tasks on purpose. A hidden task is only worth a
+      // warning when what it runs isn't a properly signed program in a folder ordinary programs can't change.
+      const signedApp = ctx.valid(pi) && !missing && !ctx.userWritable(payload) && !SCRIPT_ENGINES.includes(exb);
+      if (a.hiddenTask && !msTask && !ctx.trustedSys(i) && !signedApp) reasons.push(['medium', 'The task is marked hidden, so it does not show in Task Scheduler by default.']);
       if (/system/i.test(a.runAs || '') && ctx.userWritable(payload) && !missing && !ctx.valid(pi)) reasons.push(['high', 'Runs as SYSTEM (full control of the PC) from a folder ordinary programs can modify.']);
     }
     if (svc && a.serviceDll) {
