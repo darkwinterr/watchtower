@@ -70,6 +70,7 @@ async function refreshLists(force) {
   buildIndex();
 }
 function buildIndex() {
+  setTimeout(flush, 0);
   const m = new Map(); const info = {};
   for (const c of CATEGORIES) {
     if (!cfg.categories[c.id]) continue;
@@ -112,7 +113,7 @@ function blockedReply(q, buf) {
   if (q.type !== 1 && q.type !== 28) return reply(q, buf, 0, 0);       // other types: "no data"
   const head = reply(q, buf, 0, 1);
   const ip = q.type === 1 ? Buffer.alloc(4) : Buffer.alloc(16);         // 0.0.0.0 or ::
-  const rr = Buffer.alloc(12); rr.writeUInt16BE(0xc00c, 0); rr.writeUInt16BE(q.type, 2); rr.writeUInt16BE(1, 4); rr.writeUInt32BE(60, 6); rr.writeUInt16BE(ip.length, 10);
+  const rr = Buffer.alloc(12); rr.writeUInt16BE(0xc00c, 0); rr.writeUInt16BE(q.type, 2); rr.writeUInt16BE(1, 4); rr.writeUInt32BE(10, 6);   // short TTL, so "Allow" works within seconds rr.writeUInt16BE(ip.length, 10);
   return Buffer.concat([head, rr, ip]);
 }
 function minTtl(buf) {
@@ -269,10 +270,17 @@ for (const host of ['127.0.0.1', '::1']) {
   srv.listen(PORT, host);
 }
 
-loadConfig(); maybeReset(); buildIndex();
+// After a settings change, make the computer forget answers it cached from us (we run as SYSTEM / root, so we can).
+function flushSystemCache() {
+  const { execFile } = require('child_process');
+  if (MAC) execFile('/bin/sh', ['-c', '/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder'], () => {});
+  else execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ipconfig.exe'), ['/flushdns'], { windowsHide: true }, () => {});
+}
+
+loadConfig(); maybeReset(); buildIndex(); flush();
 fs.watchFile(F.config, { interval: 1500 }, () => {
   const sig = () => JSON.stringify([cfg.categories, cfg.level]); const before = sig(); loadConfig(); maybeReset();
-  if (sig() !== before) refreshLists(false); else cache.clear();
+  if (sig() !== before) refreshLists(false).then(flushSystemCache); else { cache.clear(); flushSystemCache(); }
 });
 refreshLists(false);
 setInterval(() => refreshLists(false), 3 * 3600e3).unref();

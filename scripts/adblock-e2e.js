@@ -15,7 +15,7 @@ const script = path.join(ROOT, 'app', 'adblock', 'dnsd.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); if (!ok) failed++; };
-const flush = () => { try { if (MAC) execFileSync('/usr/bin/sudo', ['-n', '/usr/bin/dscacheutil', '-flushcache']); else execFileSync('powershell', ['-NoProfile', '-Command', 'Clear-DnsClientCache']); } catch { /* best effort */ } };
+const flush = () => { try { if (MAC) execFileSync('/usr/bin/sudo', ['-n', '/bin/sh', '-c', '/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder']); else execFileSync('powershell', ['-NoProfile', '-Command', 'Clear-DnsClientCache']); } catch { /* best effort */ } };
 const systemDns = () => { try { return MAC ? execFileSync('/usr/sbin/scutil', ['--dns']).toString().match(/nameserver\[0\] : \S+/g).slice(0, 3).join(' ') : execFileSync('powershell', ['-NoProfile', '-Command', "(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object ServerAddresses | ForEach-Object { $_.InterfaceAlias + '=' + ($_.ServerAddresses -join ',') }) -join '; '"]).toString().trim(); } catch (e) { return e.message; } };
 async function resolves(name, want, tries = 15) {
   let last = '';
@@ -32,10 +32,12 @@ async function resolves(name, want, tries = 15) {
   const on = await sys.enable({ exe, script });
   check(on.ok, 'turn on: ' + on.msg);
   console.log('DNS while on:', systemDns());
-  const st = await sys.status();
+  await sleep(1500); const st = await sys.status();
   check(st.alive && st.answering, `service alive (${st.service && st.service.domains} domains blocked)`);
-  const ad = await resolves('googleads.g.doubleclick.net', (a) => a === '0.0.0.0');
-  check(ad === '0.0.0.0', `ad server blocked through the system resolver -> ${ad}`);
+  // Blocked = 0.0.0.0, or "not found" (Windows hides 0.0.0.0 answers from programs).
+  const isBlocked = (a) => a === '0.0.0.0' || /ENOTFOUND|ENOENT|ENODATA/.test(a);
+  const ad = await resolves('googleads.g.doubleclick.net', (a) => a === '0.0.0.0', 4);
+  check(isBlocked(ad.replace(/^FAILED \((.*)\)$/, '$1')), `ad server blocked through the system resolver -> ${ad}`);
   const ok = await resolves('example.com', (a) => a !== '0.0.0.0');
   check(!/FAILED/.test(ok) && ok !== '0.0.0.0', `normal site resolves -> ${ok}`);
 
