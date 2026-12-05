@@ -669,7 +669,7 @@ PAGES.adblock = () => {
   let hero;
   if (!st.enabled) {
     hero = `<div class="card s12 abhero">${ico('block', 'i big')}<div class="grow"><h1>Block ads, trackers and scams on this whole ${PCNAME()}</h1>
-      <p>Works in every browser and every app at once: Chrome, Edge, Firefox, Safari, Discord, Spotify, games and Windows itself. It also stops fake login pages, scam shops and malware sites before they load. Nothing to install in your browser, and pages get faster instead of slower.</p>
+      <p>Works in every browser and every app at once: Chrome, Edge, Firefox, Safari, Discord, Spotify, games and ${isMac() ? 'macOS' : 'Windows'} itself. It also stops fake login pages, scam shops and malware sites before they load. Nothing to install in your browser, and pages get faster instead of slower.</p>
       ${st.blocker ? `<p class="warnline">${esc(st.blocker)}</p>` : ''}
       <div class="split"><button class="btn primary" data-act="abOn"${st.blocker ? ' disabled' : ''}>${ico('shield')} Turn on</button><span class="faint">${isMac() ? 'macOS will ask for your password once.' : 'Takes about 10 seconds the first time while the block lists download.'}</span></div></div></div>`;
   } else if (broken) {
@@ -713,7 +713,7 @@ PAGES.adblock = () => {
 
 PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
   `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.4</h3><ul>
-    <li><b>Ad blocker for the whole computer.</b> Blocks ads, trackers, malware, phishing and scam sites in every browser and app at once, including Discord, Spotify, games and Windows itself. Strict or Balanced, optional telemetry, gambling and adult blocking, encrypted DNS, a live list with one-click Allow, and your own allow and block lists.</li>
+    <li><b>Ad blocker for the whole computer.</b> Blocks ads, trackers, malware, phishing and scam sites in every browser and app at once, including Discord, Spotify, games and the system itself. Strict or Balanced, optional telemetry, gambling and adult blocking, encrypted DNS, a live list with one-click Allow, and your own allow and block lists.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
