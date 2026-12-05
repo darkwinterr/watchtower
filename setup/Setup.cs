@@ -16,6 +16,10 @@ static class Setup
     [STAThread]
     static int Main(string[] args)
     {
+        // An update started from inside Watchtower hands us its working folder, which is the install folder.
+        // Windows can't delete a folder that is some program's current folder, so the old files were removed
+        // but the folder itself wasn't, and the update stopped half way. Never stand in it.
+        try { Directory.SetCurrentDirectory(Path.GetTempPath()); } catch { }
         bool quiet = false, relaunch = false;
         foreach (string a in args) { string s = a.ToLowerInvariant(); if (s == "/quiet" || s == "/s" || s == "--quiet" || s == "/silent") quiet = true; if (s == "/relaunch" || s == "--relaunch") relaunch = true; }
 

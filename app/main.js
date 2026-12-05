@@ -172,7 +172,8 @@ handle('wt:installUpdate', async () => {
   if (MAC) { await shell.openPath(file); return { ok: true, msg: 'The new version is open in Finder. Drag Watchtower into Applications and choose Replace, then open it again.' }; }
   try {
     // Setup.exe /quiet replaces the installed copy and /relaunch opens it again afterwards.
-    const p = spawn(file, ['/quiet', '/relaunch'], { detached: true, stdio: 'ignore', windowsHide: true });
+    // cwd: never the install folder, or Setup can't replace it (Windows won't delete a folder a program stands in).
+    const p = spawn(file, ['/quiet', '/relaunch'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(file) });
     await new Promise((res, rej) => { p.once('spawn', res); p.once('error', rej); });
     p.unref();
   } catch { shell.openPath(file); return { ok: true, msg: 'Opened the new installer. Click Update to finish.' }; }
@@ -432,7 +433,16 @@ app.whenReady().then(async () => {
           if (process.argv.includes('--relaunch') && r.exe) spawn(r.exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(r.exe) }).unref();
         }
         app.exit(0);
-      } catch (e) { console.error(e.message); app.exit(1); }
+      } catch (e) {
+        console.error(e.message);
+        let dnsNote = '';
+        if (MODE === 'installer') {
+          // The ad blocker ran from the files that were just removed. Put the normal DNS back so the internet keeps working.
+          try { if (adblock.getConfig().enabled) { await adblock.disable(); dnsNote = '\n\nThe ad blocker was turned off and your normal internet settings were put back. Turn it on again after installing.'; } } catch { /* not set up */ }
+          dialog.showErrorBox('Watchtower could not finish updating', `${e.message}\n\nRun Watchtower-Setup.exe again from the Releases page on GitHub.${dnsNote}`);
+        }
+        app.exit(1);
+      }
       return;
     }
     createWindow('installer.html', { mode: MODE }, [720, 500]);

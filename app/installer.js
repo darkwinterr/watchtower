@@ -49,6 +49,18 @@ async function rmrf(dir) {
   }
   if (exists(dir)) throw new Error(`Could not remove ${dir}. Close any window that has it open and try again.`);
 }
+// Empties a folder. If only the empty folder itself stays (some program has it as its current folder),
+// that's fine: the new files go into it.
+async function emptyDir(dir) {
+  for (let i = 0; i < 6; i++) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the folder itself may be held open */ }
+    let left = []; try { left = fs.readdirSync(dir); } catch { return; }   // gone completely
+    if (!left.length) return;
+    for (const n of left) { try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch { /* locked */ } }
+    await wait(800);
+  }
+  if (exists(dir) && fs.readdirSync(dir).length) throw new Error(`Could not remove the old files in ${dir}. Close any window that has it open and try again.`);
+}
 function listFiles(dir) {
   const out = []; const st = [dir];
   while (st.length) { const d = st.pop(); for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) st.push(f); else out.push(f); } }
@@ -68,7 +80,7 @@ async function install({ desktop = true, desktopDir }, say) {
   await stopIn([TARGET, OLD_USER]);
 
   say(10, 'Removing the previous version');
-  if (exists(TARGET)) await rmrf(TARGET);
+  if (exists(TARGET)) await emptyDir(TARGET);
 
   const files = listFiles(src); let done = 0; let last = 0;
   for (const f of files) {
