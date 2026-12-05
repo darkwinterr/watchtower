@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchtower: free security and speed scanner for Windows and Mac</title>
+<meta name="description" content="Find spyware, hidden startup tricks and whatever is slowing your computer down, and see exactly how to fix it. Free for Windows and macOS.">
+<meta property="og:title" content="Watchtower">
+<meta property="og:description" content="Free security and speed scanner for Windows and macOS.">
+<meta property="og:image" content="img/dashboard.png">
+<link rel="icon" href="img/favicon.png">
+<style>
+:root{--text:#f2f5f9;--dim:rgba(232,238,246,.7);--faint:rgba(232,238,246,.45);--line:rgba(255,255,255,.1);--glass:rgba(255,255,255,.055);--ok:#5fe0a6;--ease:cubic-bezier(.2,.75,.2,1)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 650px at 12% -8%,rgba(110,140,220,.28),transparent 60%),radial-gradient(900px 600px at 100% 10%,rgba(150,110,210,.2),transparent 60%),radial-gradient(1000px 700px at 50% 120%,rgba(40,120,140,.22),transparent 60%),#090b11;background-attachment:fixed;min-height:100vh}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);background:rgba(9,11,17,.5);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:62px}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:650;text-decoration:none}
+nav .brand img{width:30px;height:30px;border-radius:22%}
+nav .links{display:flex;gap:20px;margin-left:auto;font-size:14.5px}
+nav .links a{color:var(--dim);text-decoration:none}nav .links a:hover{color:var(--text)}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.3)}
+.hero{text-align:center;padding:84px 0 40px}
+.hero img.icon{width:132px;height:132px;border-radius:22.4%;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 60px rgba(170,195,255,.25);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+h1{font-size:clamp(36px,6vw,62px);letter-spacing:-1.8px;line-height:1.05;margin:26px 0 14px;font-weight:700}
+.lead{color:var(--dim);font-size:clamp(17px,2.2vw,20px);max-width:660px;margin:0 auto}
+.btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:34px 0 14px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:14px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--glass);transition:transform .2s var(--ease),box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.1)}
+.btn.primary{background:#f4f7fb;color:#0b0e14;border-color:transparent;box-shadow:0 0 30px rgba(220,230,255,.25)}
+.btn.primary:hover{box-shadow:0 0 40px rgba(220,230,255,.45)}
+.btn small{display:block;font-weight:450;font-size:12px;opacity:.65;line-height:1.2}
+.btn svg{width:22px;height:22px;flex:none}
+.note{color:var(--faint);font-size:13.5px}
+.shot{margin:44px auto 0;padding:10px;max-width:1060px}
+.shot img{display:block;width:100%;border-radius:14px}
+section{padding:70px 0 10px}
+h2{font-size:clamp(28px,4vw,38px);letter-spacing:-1px;margin:0 0 10px}
+.sub{color:var(--dim);margin:0 0 30px;max-width:640px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{padding:24px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--dim);font-size:15px}
+.card .em{font-size:26px;margin-bottom:8px;display:block}
+.plat{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.plat .card{display:flex;flex-direction:column;gap:12px}
+.plat .card .btn{justify-content:center;margin-top:auto}
+.soon{display:inline-block;font-size:12px;font-weight:650;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:var(--dim)}
+.steps{counter-reset:s;display:grid;gap:14px}
+.step{display:grid;grid-template-columns:44px 1fr;gap:16px;padding:20px 22px}
+.step::before{counter-increment:s;content:counter(s);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:rgba(255,255,255,.1);box-shadow:0 0 20px rgba(200,215,255,.15)}
+.step h3{margin:2px 0 4px;font-size:17px}.step p{margin:0;color:var(--dim);font-size:15px}
+.tabs{display:flex;gap:8px;margin-bottom:18px}
+.tabs button{font:inherit;color:var(--dim);background:var(--glass);border:1px solid var(--line);padding:8px 18px;border-radius:99px;cursor:pointer}
+.tabs button.on{color:#0b0e14;background:#f4f7fb}
+.pane{display:none}.pane.on{display:block}
+code{font-family:ui-monospace,"Cascadia Mono",Menlo,monospace;font-size:13.5px;background:rgba(255,255,255,.08);padding:2px 7px;border-radius:6px}
+.gallery{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.gallery figure{margin:0;padding:8px}.gallery img{width:100%;border-radius:12px;display:block}
+.gallery figcaption{color:var(--dim);font-size:14px;padding:10px 6px 4px}
+.legend{display:grid;gap:10px}.legend div{display:flex;gap:12px;align-items:baseline}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;transform:translateY(1px)}
+details{padding:18px 22px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:600}details p{color:var(--dim);margin:10px 0 0}
+footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s var(--ease),transform .7s var(--ease)}.reveal.in{opacity:1;transform:none}
+@media (max-width:640px){nav .links{display:none}.hero{padding-top:54px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#"><img src="img/icon.png" alt="">Watchtower</a>
+  <div class="links"><a href="#download">Download</a><a href="#tutorial">How to use</a><a href="#faq">FAQ</a><a href="https://github.com/darkwinterr/watchtower">GitHub</a></div>
+</div></nav>
+
+<header class="hero wrap">
+  <img class="icon" src="img/icon.png" alt="Watchtower icon">
+  <h1>Watch over your computer.</h1>
+  <p class="lead">Watchtower finds spyware, hidden startup tricks and whatever is slowing your computer down, and shows you exactly how to fix it. Free, private, and it only looks until you say so.</p>
+  <div class="btns" id="hero-btns">
+    <a class="btn primary" data-os="win" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-Setup.exe"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zm0 13l7.5 1v-7H3zm8.5 1.2L21 21v-8.5h-9.5zm0-15.4v7.2H21V3z"/></svg><span>Download for Windows<small>Windows 10 and 11 · 64-bit</small></span></a>
+    <a class="btn" data-os="mac" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-mac.dmg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9C5.9 6.8 4 8 3 9.9c-2.1 3.6-.5 8.9 1.5 11.8 1 1.4 2.1 3 3.6 3 1.5-.1 2-.9 3.7-.9s2.2.9 3.7.9c1.5 0 2.5-1.5 3.4-2.9 1.1-1.6 1.5-3.2 1.6-3.3-.1 0-3.1-1.2-3.1-4.9zM13.8 4.9c.8-1 1.3-2.3 1.2-3.6-1.1 0-2.5.8-3.3 1.8-.7.8-1.4 2.2-1.2 3.5 1.3.1 2.5-.7 3.3-1.7z"/></svg><span>Download for Mac<small>macOS 12+ · Apple silicon and Intel</small></span></a>
+  </div>
+  <div class="note">Version 3 · <a href="https://github.com/darkwinterr/watchtower/releases">all releases</a> · Android and iPhone coming soon</div>
+  <div class="glass shot reveal"><img src="img/dashboard.png" alt="Watchtower dashboard"></div>
+</header>
+
+<section class="wrap reveal">
+  <h2>What it checks</h2>
+  <p class="sub">One scan looks everywhere malware likes to hide and everything that makes a computer slow. It takes 1 to 3 minutes and changes nothing.</p>
+  <div class="grid">
+    <div class="glass card"><span class="em">🕵️</span><h3>Spyware and remote access</h3><p>Unsigned programs in odd places, remote-access tools, stalkerware names, and programs posing as system files.</p></div>
+    <div class="glass card"><span class="em">🚀</span><h3>Everything that starts by itself</h3><p>Run keys, scheduled tasks, services and drivers on Windows. Launch agents, daemons and extensions on Mac.</p></div>
+    <div class="glass card"><span class="em">🧩</span><h3>Browser extensions</h3><p>Chrome, Edge, Brave, Opera, Vivaldi, Arc and Firefox, with exactly what each one is allowed to read.</p></div>
+    <div class="glass card"><span class="em">🌐</span><h3>Network</h3><p>Who each app is talking to, open ports, firewall rules, DNS, proxies and trusted certificates.</p></div>
+    <div class="glass card"><span class="em">⚡</span><h3>Speed</h3><p>Live CPU, memory, disk, GPU and network use, the heaviest apps, startup load and junk you can clean safely.</p></div>
+    <div class="glass card"><span class="em">↩️</span><h3>Fixes you can undo</h3><p>End, quarantine, disable or trust with one click. Quarantined files and disabled items can be restored.</p></div>
+  </div>
+</section>
+
+<section class="wrap reveal" id="download">
+  <h2>Download</h2>
+  <p class="sub">Free and open source. Pick your device.</p>
+  <div class="plat">
+    <div class="glass card"><h3>🪟 Windows</h3><p class="note">Windows 10 and 11, 64-bit</p><a class="btn primary" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-Setup.exe">Watchtower-Setup.exe</a></div>
+    <div class="glass card"><h3>🍎 macOS</h3><p class="note">macOS 12 or newer, Apple silicon and Intel</p><a class="btn primary" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-mac.dmg">Watchtower-mac.dmg</a></div>
+    <div class="glass card"><h3>🤖 Android <span class="soon">Coming soon</span></h3><p class="note">Stalkerware and risky-app checks for your phone.</p><span class="btn" style="opacity:.55;cursor:default">Coming soon</span></div>
+    <div class="glass card"><h3>📱 iPhone <span class="soon">Coming soon</span></h3><p class="note">Profile, sharing and account checks for iOS.</p><span class="btn" style="opacity:.55;cursor:default">Coming soon</span></div>
+  </div>
+</section>
+
+<section class="wrap reveal" id="install">
+  <h2>Install</h2>
+  <p class="sub">Watchtower isn't code-signed yet, so your computer will ask you to confirm the first time. Here is how.</p>
+  <div class="tabs"><button data-pane="p-win" class="on">Windows</button><button data-pane="p-mac">Mac</button></div>
+  <div class="pane on" id="p-win"><div class="steps">
+    <div class="glass step"><div><h3>Open Watchtower-Setup.exe</h3><p>When Windows asks "Do you want to allow this app to make changes?", click <b>Yes</b>. Watchtower needs admin rights to see services, drivers and other users' startup items.</p></div></div>
+    <div class="glass step"><div><h3>If SmartScreen appears</h3><p>Click <b>More info</b>, then <b>Run anyway</b>.</p></div></div>
+    <div class="glass step"><div><h3>Click Install</h3><p>Choose whether you want a desktop shortcut. Watchtower installs to <code>C:\Program Files\Watchtower</code> and opens when it's done. To uninstall, use Settings › Apps › Installed apps.</p></div></div>
+  </div>
+  <div class="gallery" style="margin-top:18px"><figure class="glass"><img src="img/setup-welcome.png" alt=""><figcaption>The installer</figcaption></figure><figure class="glass"><img src="img/setup-work.png" alt=""><figcaption>Installing</figcaption></figure><figure class="glass"><img src="img/setup-done.png" alt=""><figcaption>Ready</figcaption></figure></div>
+  </div>
+  <div class="pane" id="p-mac"><div class="steps">
+    <div class="glass step"><div><h3>Open Watchtower-mac.dmg</h3><p>Drag <b>Watchtower</b> into the <b>Applications</b> folder.</p></div></div>
+    <div class="glass step"><div><h3>Allow it the first time</h3><p><b>macOS 15 and newer:</b> open it once and click Done, then go to System Settings › Privacy &amp; Security and click <b>Open Anyway</b>.<br><b>macOS 12 to 14:</b> right-click Watchtower in Applications, choose <b>Open</b>, then click <b>Open</b>.</p></div></div>
+    <div class="glass step"><div><h3>If it says the app is "damaged"</h3><p>Run <code>xattr -cr /Applications/Watchtower.app</code> in Terminal once, then open it again.</p></div></div>
+  </div></div>
+</section>
+
+<section class="wrap reveal" id="tutorial">
+  <h2>How to use it</h2>
+  <p class="sub">Five minutes from download to a cleaner, faster computer.</p>
+  <div class="steps">
+    <div class="glass step"><div><h3>Run a scan</h3><p>Click <b>Scan now</b>. It only reads, so it is always safe to run.</p></div></div>
+    <div class="glass step"><div><h3>Read the Dashboard</h3><p>The <b>Security</b> and <b>Speed</b> scores show how you are doing. <b>Needs your attention</b> lists the most important findings first.</p></div></div>
+    <div class="glass step"><div><h3>Open a finding</h3><p>Every finding says <b>why</b> it was flagged and <b>where it lives</b>. Check it on VirusTotal or with Defender if you are not sure.</p>
+      <div class="legend" style="margin-top:12px">
+        <div><span class="dot" style="background:#ff4d6d;box-shadow:0 0 10px #ff4d6d"></span><span><b>Threat / High</b>: looks like malware or a real risk. Deal with it now.</span></div>
+        <div><span class="dot" style="background:#ffbe55"></span><span><b>Medium</b>: worth a look. Often fine if you installed it yourself.</span></div>
+        <div><span class="dot" style="background:#8fb8ff"></span><span><b>Low / Info</b>: usually harmless, shown so nothing is hidden.</span></div>
+      </div></div></div>
+    <div class="glass step"><div><h3>Fix it</h3><p><b>End process</b> stops it now. <b>Quarantine</b> locks the file away. <b>Disable startup</b> stops it starting with your computer. <b>I trust this</b> hides it next time. Everything except deletes can be undone from <b>More › Quarantine</b>.</p></div></div>
+    <div class="glass step"><div><h3>Speed things up</h3><p>On the <b>Speed</b> tab, see what is using your CPU and memory, clean safe junk files, and turn off startup apps you do not need.</p></div></div>
+  </div>
+  <div class="gallery" style="margin-top:26px">
+    <figure class="glass"><img src="img/threats.png" alt=""><figcaption>Threats: why each item was flagged, and where it is</figcaption></figure>
+    <figure class="glass"><img src="img/speed.png" alt=""><figcaption>Speed: live usage, heavy apps and safe cleanup</figcaption></figure>
+    <figure class="glass"><img src="img/startup.png" alt=""><figcaption>Startup: everything that launches by itself</figcaption></figure>
+    <figure class="glass"><img src="img/apps.png" alt=""><figcaption>Apps: what is running, who made it, what it uses</figcaption></figure>
+  </div>
+</section>
+
+<section class="wrap reveal">
+  <div class="glass card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
+    <img src="img/icon.png" alt="" style="width:76px;height:76px;border-radius:22.4%">
+    <div style="flex:1;min-width:240px"><h2 style="font-size:28px;margin:0 0 4px">Watchtower mobile <span class="soon" style="vertical-align:middle">Coming soon</span></h2>
+    <p class="sub" style="margin:0">Android and iPhone apps that check for stalkerware, risky profiles and apps that track you are on the way. Until then, the <b>Phone</b> page in the desktop app walks you through the checks by hand.</p></div>
+    <a class="btn" href="https://github.com/darkwinterr/watchtower">★ Watch on GitHub</a>
+  </div>
+</section>
+
+<section class="wrap reveal" id="faq">
+  <h2>FAQ</h2>
+  <details class="glass"><summary>Is it really free? Does it send my data anywhere?</summary><p>Yes, it's free and open source under the MIT license. Everything runs on your computer. There are no accounts and no telemetry. The only thing that touches the internet is the optional VirusTotal lookup, which opens a web page with the file's hash.</p></details>
+  <details class="glass"><summary>Is it an antivirus?</summary><p>No. It works alongside Microsoft Defender or Apple's XProtect and finds what they tend to miss: startup tricks, risky extensions, remote-access tools, hijacked settings and slowdowns.</p></details>
+  <details class="glass"><summary>Why does it need admin rights?</summary><p>Services, drivers, scheduled tasks and other users' startup items are only visible to administrators, and those are where malware hides.</p></details>
+  <details class="glass"><summary>Why does my computer warn me when I open it?</summary><p>The app is not code-signed or notarized yet. Every build is made by GitHub Actions from the public source code, so you can check exactly what is in it.</p></details>
+  <details class="glass"><summary>I removed something by mistake.</summary><p>Open More › Quarantine and click Restore or Undo.</p></details>
+</section>
+
+<footer>Watchtower by <a href="https://github.com/darkwinterr">darkwinterr</a> · <a href="https://github.com/darkwinterr/watchtower">Source on GitHub</a> · MIT License</footer>
+
+<script>
+// put the button for this visitor's OS first
+const mac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
+if (mac) { const b = document.getElementById('hero-btns'); const m = b.querySelector('[data-os=mac]'), w = b.querySelector('[data-os=win]'); m.classList.add('primary'); w.classList.remove('primary'); b.prepend(m); }
+document.querySelectorAll('.tabs button').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.pane));
+}));
+if (mac) document.querySelector('[data-pane=p-mac]').click();
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+</script>
+</body>
+</html>

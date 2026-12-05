@@ -1,0 +1,33 @@
+{
+  "name": "watchtower-build",
+  "private": true,
+  "version": "3.0.0",
+  "description": "Build tooling for Watchtower. The app itself lives in app/.",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron app --dev",
+    "smoke": "node scripts/smoke.js",
+    "build:win": "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1",
+    "build:mac": "bash scripts/build-mac.sh"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.darkwinterr.watchtower",
+    "productName": "Watchtower",
+    "copyright": "Copyright © 2026 darkwinterr",
+    "asar": false,
+    "directories": { "app": "app", "output": "dist", "buildResources": "assets" },
+    "mac": {
+      "target": "dir",
+      "icon": "assets/icon.png",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "hardenedRuntime": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}

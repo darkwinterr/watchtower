@@ -1,0 +1,683 @@
+'use strict';
+/* Watchtower v3 UI. Everything renders from `S.res` (the last scan) plus live samples. */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SEV = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
+const SEVNAME = { threat: 'Threat', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' };
+const CATNAME = { defender: 'Defender', process: 'Process', autorun: 'Startup', hijack: 'Hijack', wmi: 'WMI', dll: 'DLL', file: 'File', network: 'Network', account: 'Account', cert: 'Certificate', browser: 'Browser', system: 'System', speed: 'Speed', extension: 'Extension', launch: 'Startup', profile: 'Profile' };
+const fmtMB = (mb) => (mb == null ? '—' : mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB');
+const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; };
+const base = (p) => String(p || '').split('\\').pop();
+const appName = (a) => { const s = String(a || '').replace(/#/g, '\\'); return s.includes('\\') ? base(s).replace(/\.exe$/i, '') : s.replace(/_[a-z0-9]{13}$/, '').replace(/^Microsoft(Windows)?\./, ''); };
+
+const I = {
+  shield: '<path d="M12 2.8l7.2 3v5.4c0 4.6-3 8.5-7.2 10-4.2-1.5-7.2-5.4-7.2-10V5.8l7.2-3z"/>',
+  dash: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+  bug: '<path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z"/><path d="M12 9v9M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2M9 5l1.5 1.5M15 5l-1.5 1.5"/>',
+  speed: '<path d="M12 14l4-6"/><path d="M3.5 18a9 9 0 1 1 17 0"/>',
+  apps: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  net: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.7 5.7 3.7 9s-1.2 6.3-3.7 9c-2.5-2.7-3.7-5.7-3.7-9S9.5 5.7 12 3z"/>',
+  rocket: '<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M9 15l-3-3c1-4 4.5-8.5 12-9-.5 7.5-5 11-9 12z"/><circle cx="14.5" cy="9.5" r="1.5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+  block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+};
+const ico = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n] || ''}</svg>`;
+const LOGO = '<img class="logo" src="icon.png" alt="">';
+
+// ------------------------------------------------------------------------------------------------ state
+const S = {
+  res: null, settings: {}, info: {}, page: 'dashboard', scanning: false, prog: { pct: 0, msg: '' },
+  perf: null, hist: { cpu: [], ram: [], disk: [], gpu: [], net: [] }, def: new Map(), open: new Set(), busy: new Set(),
+  f: { sev: 'all', cat: 'all', q: '', procSort: ['cpu', -1], procQ: '', appQ: '', appBg: false, netQ: '', netEst: true, startKind: 'all', instQ: '' },
+  q: null,
+};
+const isMac = () => S.info.platform === 'darwin';
+const PCNAME = () => (isMac() ? 'Mac' : 'PC');
+const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
+  ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye']];
+const MORE = [['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
+  ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
+
+// ------------------------------------------------------------------------------------------------ small UI helpers
+function toast(msg, kind = 'ok') {
+  if (!msg) return;
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<span class="dot d-${kind === 'ok' ? 'ok' : kind === 'err' ? 'high' : 'low'}"></span><div>${esc(msg)}</div>`;
+  $('#toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, kind === 'err' ? 7000 : 4200);
+}
+function confirmBox(title, body, ok = 'Continue', danger = true) {
+  return new Promise((resolve) => {
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row"><button class="btn" data-r="0">Cancel</button><button class="btn ${danger ? 'primary' : 'primary'}" data-r="1">${esc(ok)}</button></div></div>`;
+    const done = (v) => { s.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    s.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) done(b.dataset.r === '1'); else if (e.target === s) done(false); });
+    document.addEventListener('keydown', key);
+    document.body.appendChild(s); $('[data-r="1"]', s).focus();
+  });
+}
+async function busy(btn, fn) {
+  if (btn) btn.classList.add('busy');
+  try { return await fn(); } finally { if (btn && btn.isConnected) btn.classList.remove('busy'); }
+}
+const report = (r, okMsg) => { if (!r) return r; if (r.ok) toast(r.msg || okMsg || 'Done.'); else toast(r.msg || 'That did not work.', 'err'); return r; };
+const sevDot = (s) => `<span class="dot d-${s || 'ok'}"></span>`;
+const sevTag = (s) => (s ? `<span class="tag ${s}">${SEVNAME[s]}</span>` : '');
+const icons = new Map();
+function iconImg(p) {
+  if (!p) return '<span class="ph-ico"></span>';
+  const k = p.toLowerCase();
+  if (icons.has(k) && icons.get(k)) return `<img src="${icons.get(k)}" alt="">`;
+  return `<span class="ph-ico" data-icon="${esc(p)}"></span>`;
+}
+async function hydrateIcons() {
+  for (const el of $$('[data-icon]').slice(0, 120)) {
+    const p = el.dataset.icon; const k = p.toLowerCase();
+    if (!icons.has(k)) icons.set(k, await wt.icon(p));
+    const src = icons.get(k);
+    if (src && el.isConnected) { const img = document.createElement('img'); img.src = src; img.alt = ''; el.replaceWith(img); } else el.removeAttribute('data-icon');
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ top bar
+function counts() {
+  const fs = S.res ? S.res.findings.filter((f) => !f.trusted) : [];
+  const sec = fs.filter((f) => f.cat !== 'speed');
+  const worst = (l) => (l.some((f) => f.sev === 'threat' || f.sev === 'high') ? 'high' : l.some((f) => f.sev === 'medium') ? 'medium' : '');
+  const auto = sec.filter((f) => f.cat === 'autorun' || f.cat === 'hijack' || f.cat === 'wmi');
+  const net = sec.filter((f) => f.cat === 'network');
+  const spd = fs.filter((f) => f.cat === 'speed' && SEV[f.sev] <= 2);
+  return { threats: [sec.length, worst(sec)], speed: [spd.length, worst(spd)], startup: [auto.length, worst(auto)], network: [net.length, worst(net)] };
+}
+function drawTabs() {
+  const c = counts(); const moreOn = MORE.some((m) => m[0] === S.page);
+  $('#tabs').innerHTML = TABS.map(([id, label, ic]) => {
+    const n = c[id]; return `<button class="tab ${S.page === id ? 'on' : ''}" data-page="${id}">${ico(ic)}${label}${n && n[0] ? `<span class="n ${n[1]}">${n[0]}</span>` : ''}</button>`;
+  }).join('') + `<button class="tab ${moreOn ? 'on' : ''}" id="moreBtn">${ico('more')}${moreOn ? esc(MORE.find((m) => m[0] === S.page)[1]) : 'More'}</button><span class="tab-ink" id="ink"></span>`;
+  requestAnimationFrame(moveInk);
+  const tb = $('#topScan');
+  if (S.scanning) { tb.innerHTML = `${ico('x')} Cancel scan · ${S.prog.pct}%`; tb.className = 'btn sm scanbtn'; }
+  else { tb.innerHTML = `${ico('scan')} ${S.res ? 'Scan again' : 'Scan now'}`; tb.className = 'btn sm scanbtn primary'; }
+  $('#topProg').style.width = S.scanning ? S.prog.pct + '%' : '0';
+}
+function moveInk() {
+  const on = $('#tabs .tab.on'); const ink = $('#ink'); if (!ink) return;
+  if (!on) { ink.style.width = '0'; return; }
+  ink.style.left = on.offsetLeft + 12 + 'px'; ink.style.width = on.offsetWidth - 24 + 'px';
+}
+function openMore() {
+  const old = $('.menu'); if (old) { old.remove(); return; }
+  const b = $('#moreBtn').getBoundingClientRect();
+  const m = document.createElement('div'); m.className = 'menu';
+  m.style.left = Math.max(8, b.left) + 'px';
+  m.innerHTML = MORE.map((x) => (x === '-' ? '<hr>' : `<button data-page="${x[0]}" class="${S.page === x[0] ? 'on' : ''}">${ico(x[2])}${x[1]}${x[3] ? '<span class="soon">Soon</span>' : ''}</button>`)).join('');
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener('click', function close(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', close, true); } }, true));
+}
+function go(page) {
+  const m = $('.menu'); if (m) m.remove();
+  if (S.page === page) return;
+  S.page = page; render(); $('#main').scrollTop = 0;
+}
+
+// ------------------------------------------------------------------------------------------------ render
+const PAGES = {};
+function render() {
+  drawTabs();
+  const fn = PAGES[S.page] || PAGES.dashboard;
+  $('#main').innerHTML = `<div class="page">${fn()}</div>`;
+  afterRender();
+}
+function afterRender() { hydrateIcons(); drawCharts(); }
+function softRender() { // keep scroll position and open details
+  const y = $('#main').scrollTop; render(); $('#main').scrollTop = y;
+}
+const head = (title, sub, right = '') => `<div class="ph"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="grow"></div>${right}</div>`;
+const needScan = (what) => `<div class="card"><div class="empty"><div class="big">No scan yet</div>Run a scan to see ${what}.<div style="margin-top:14px"><button class="btn primary" data-act="scan">${ico('scan')} Scan now</button></div></div></div>`;
+
+const ringSeen = new Set();
+function ring(val, label, sub) {
+  const r = 58; const c = 2 * Math.PI * r; const v = val == null ? 0 : val;
+  const seen = ringSeen.has(label + v); ringSeen.add(label + v);
+  const col = val == null ? 'rgba(255,255,255,.3)' : v >= 85 ? '#5fe0a6' : v >= 60 ? '#ffbe55' : '#ff6b6b';
+  return `<div class="ring"><svg width="138" height="138" viewBox="0 0 138 138"><circle cx="69" cy="69" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/>
+    <circle class="arc" cx="69" cy="69" r="${r}" fill="none" stroke="${col}" style="color:${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${seen ? c * (1 - v / 100) : c}" data-off="${c * (1 - v / 100)}"/></svg>
+    <div class="v"><b>${val == null ? '—' : v}</b><span>${esc(label)}</span></div></div>${sub || ''}`;
+}
+function animateRings() { requestAnimationFrame(() => requestAnimationFrame(() => $$('.ring .arc').forEach((a) => { a.style.strokeDashoffset = a.dataset.off; }))); }
+
+// ------------------------------------------------------------------------------------------------ findings component
+const ACT = {
+  reveal: ['Show in folder', 'folder'], revealDir: ['Open folder', 'folder'], scanfile: ['Check with Defender', 'shield'], vt: ['VirusTotal', 'net'], kill: ['End process', 'x'],
+  quarantine: ['Quarantine', 'lock'], regedit: ['Open in Registry Editor', 'list'], disableAutorun: ['Disable startup', 'block'], removeWmi: ['Remove WMI subscription', 'block'],
+  resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
+  disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
+  openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'],
+  openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
+};
+const CONFIRM = {
+  quarantine: (f) => ['Quarantine this file?', `${f.file}\n\nThe file is moved into Watchtower's locked quarantine folder${f.pid ? ' and any running copy is ended' : ''}. You can restore it later from More › Quarantine.`, 'Quarantine'],
+  kill: (f) => ['End this process?', `${f.title}\n\nUnsaved work in it will be lost.`, 'End process'],
+  disableAutorun: (f) => [isMac() ? 'Stop this starting by itself?' : 'Stop this starting with Windows?', `${f.title}\n\nWatchtower keeps a backup, so you can undo this from More › Quarantine › Disabled items.`, 'Disable'],
+  removeWmi: () => ['Remove this WMI subscription?', 'The event consumer and its filter/binding are deleted from root\\subscription. This can\'t be undone, so only do it if you don\'t recognise it.', 'Remove'],
+  resetHijack: (f) => ['Reset this to the Windows default?', `${f.title}\n\nThe registry value is put back the way Windows ships it.`, 'Reset'],
+  removeExclusion: (f) => ['Remove this Defender exclusion?', `${f.excl && f.excl.value}\n\nDefender will scan it again from now on.`, 'Remove'],
+  removeThreats: () => ['Remove active threats?', 'Microsoft Defender will clean or quarantine everything it currently has flagged.', 'Remove'],
+  disableFwRule: (f) => ['Turn off this firewall rule?', `${f.fw && f.fw.name}\n\nThe program can no longer accept connections from the internet. You can turn it back on from More › Quarantine.`, 'Turn off'],
+  disableAccount: (f) => ['Disable this account?', `"${f.account}" won't be able to sign in. Its files are kept, and you can re-enable it from More › Quarantine.`, 'Disable'],
+};
+function locText(l) {
+  if (!l) return '';
+  if (l.type === 'registry') return `${l.key}${l.value ? `  ›  ${l.value}` : ''}`;
+  return `${l.path || ''}${l.value ? `  ›  ${l.value}` : ''}`;
+}
+function defChip(file) {
+  const d = file && S.def.get(file.toLowerCase()); if (!d) return '';
+  if (d.status === 'pending') return '<div class="dres"><span class="dot d-info"></span><span class="faint">Microsoft Defender is checking this file…</span></div>';
+  if (d.status === 'threat') return `<div class="dres"><span class="dot d-threat"></span><b style="color:#ffb3b3">Microsoft Defender: ${esc(d.threat)}</b></div>`;
+  if (d.status === 'clean') return '<div class="dres"><span class="dot d-ok"></span><span class="sub">Microsoft Defender found nothing in this file.</span></div>';
+  if (d.status === 'missing') return '<div class="dres"><span class="dot d-info"></span><span class="faint">The file no longer exists.</span></div>';
+  return `<div class="dres"><span class="dot d-info"></span><span class="faint">Defender couldn't check it: ${esc(d.msg || '')}</span></div>`;
+}
+function findingHtml(f, compact = false) {
+  const open = S.open.has(f.id); const d = f.file && S.def.get(f.file.toLowerCase());
+  const sev = d && d.status === 'threat' ? 'threat' : f.sev;
+  const acts = (f.actions || []).filter((a) => a !== 'trust' && (a !== 'kill' || f.pid));
+  return `<div class="find ${open ? 'open' : ''} ${f.trusted ? 'trusted' : ''}" data-fid="${f.id}">
+    <div class="head" data-act="toggle">${sevDot(sev)}<div style="min-width:0;flex:1">
+      <div class="t">${esc(f.title)} ${compact ? '' : `<span class="tag">${CATNAME[f.cat] || f.cat}</span>`}${d && d.status === 'threat' ? '<span class="tag threat">Defender: threat</span>' : ''}${f.trusted ? '<span class="tag ok">Trusted</span>' : ''}</div>
+      <div class="s">${esc(f.summary || '')}</div></div>${ico('chev', 'i chev')}</div>
+    <div class="body"><div><div class="inner">
+      ${defChip(f.file)}
+      ${f.reasons && f.reasons.length > 1 ? `<ul class="reasons">${f.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      <p class="why">${esc(f.fix && f.fix !== f.why ? f.fix : f.why || '')}</p>
+      ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
+      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${ACT[a][0]}</button>` : '')).join('')}
+        <button class="btn sm" data-act="trust">${f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
+    </div></div></div></div>`;
+}
+async function runFinding(a, f, btn) {
+  if (CONFIRM[a]) { const [t, b, ok] = CONFIRM[a](f); if (!(await confirmBox(t, b, ok))) return; }
+  if (a === 'revealPlist') return report(await wt.reveal(f.location && f.location.path));
+  if (a === 'reveal') return report(await wt.reveal(f.file || (f.location && f.location.path)));
+  if (a === 'revealDir') return report(await wt.openDir(f.revealDir));
+  if (a === 'scanfile') return checkDefender([f.file], true);
+  if (a === 'vt') return busy(btn, async () => report(await wt.vt(f.file)));
+  if (a === 'removeThreats') return busy(btn, async () => report(await wt.mp('remove')));
+  if (a === 'updateSigs') return busy(btn, async () => report(await wt.mp('update')));
+  if (a.startsWith('open')) return report(await wt.open(a), 'Opened.');
+  const r = await busy(btn, () => wt.fix(a, f.id));
+  report(r);
+  if (r && r.ok && ['quarantine', 'disableAutorun', 'removeWmi', 'resetHijack', 'removeExclusion', 'disableFwRule', 'disableAccount', 'kill'].includes(a)) {
+    S.fixed = S.fixed || new Set(); S.fixed.add(f.id);
+    const el = $(`[data-fid="${f.id}"]`);
+    if (el) { el.style.transition = 'opacity .35s, transform .35s'; el.style.opacity = '.35'; el.querySelector('.t').insertAdjacentHTML('beforeend', '<span class="tag ok">Fixed</span>'); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Defender double-check
+function checkDefender(files, loud = false) {
+  const list = [...new Set(files.filter(Boolean))].filter((p) => { const d = S.def.get(p.toLowerCase()); return !d || d.status !== 'pending'; });
+  if (!list.length) return;
+  for (const p of list) S.def.set(p.toLowerCase(), { status: 'pending' });
+  if (loud) toast(`Asking Microsoft Defender to check ${list.length} file(s)…`, 'info');
+  softRender();
+  wt.defender(list).then(() => {
+    const hits = list.filter((p) => (S.def.get(p.toLowerCase()) || {}).status === 'threat');
+    if (hits.length) toast(`Microsoft Defender confirmed ${hits.length} threat(s). Quarantine them from the Threats page.`, 'err');
+    else if (loud) toast('Microsoft Defender found nothing in the checked file(s).');
+  });
+}
+let defTimer = null;
+wt.onDefender((r) => { S.def.set(String(r.file).toLowerCase(), r); clearTimeout(defTimer); defTimer = setTimeout(softRender, 250); });
+
+// ------------------------------------------------------------------------------------------------ scanning
+async function startScan(deep) {
+  if (S.scanning) { await wt.cancel(); return; }
+  S.scanning = true; S.prog = { pct: 1, msg: 'Starting the scanner' }; S.def.clear(); S.fixed = new Set();
+  if (S.page !== 'dashboard') S.page = 'dashboard';
+  render();
+  const r = await wt.scan({ deep: deep ?? S.settings.deep });
+  S.scanning = false;
+  if (!r.ok) { toast(r.msg, r.msg === 'Scan cancelled.' ? 'info' : 'err'); render(); return; }
+  S.res = r.result; render();
+  const sec = S.res.findings.filter((f) => !f.trusted && f.cat !== 'speed');
+  toast(sec.length ? `Scan finished: ${sec.length} security item(s) to look at.` : 'Scan finished: nothing suspicious found.');
+  if (S.settings.autoDefender) checkDefender(sec.filter((f) => f.file && SEV[f.sev] <= 2).map((f) => f.file));
+}
+wt.onProgress((p) => {
+  S.prog = p; drawTabs();
+  const el = $('#scanMsg'); if (el) { el.textContent = p.msg; $('#scanPct').textContent = p.pct + '%'; $('#scanBar').style.width = p.pct + '%'; }
+});
+function scanCard() {
+  return `<div class="card pad s12"><div class="scanning"><div class="radar"></div><div style="flex:1;min-width:0">
+    <h2 style="margin:0 0 4px">Scanning ${S.settings.deep ? '(deep)' : '(quick)'} <span class="grow"></span><span class="num" id="scanPct">${S.prog.pct}%</span></h2>
+    <div style="font-size:16px;font-weight:600" id="scanMsg">${esc(S.prog.msg)}</div>
+    <div class="pbar"><i id="scanBar" style="width:${S.prog.pct}%"></i></div>
+    <div class="sub">Reading processes, auto-starts, services, drivers, hijack points, WMI, Defender, firewall, certificates, DLLs and recently dropped files. A deep scan takes about two minutes. Nothing is changed.</div>
+  </div><button class="btn" data-act="scan">Cancel</button></div></div>`;
+}
+
+// ------------------------------------------------------------------------------------------------ live performance
+const COLORS = { cpu: '#8fb8ff', ram: '#c39bff', disk: '#ffbe55', gpu: '#5fe0a6', net: '#7fe3ff' };
+wt.onPerf((s) => {
+  S.perf = s;
+  const h = S.hist; const push = (k, v) => { h[k].push(v); if (h[k].length > 90) h[k].shift(); };
+  push('cpu', s.cpu); push('ram', (s.ramUsedMB / s.ramTotalMB) * 100); push('disk', s.disk); push('gpu', s.gpu); push('net', s.netKBs);
+  updateLive();
+});
+function liveVals() {
+  const s = S.perf; if (!s) return null;
+  return {
+    cpu: [Math.round(s.cpu), '%', topBy('c', '%')], ram: [Math.round((s.ramUsedMB / s.ramTotalMB) * 100), '%', `${fmtMB(s.ramUsedMB)} of ${fmtMB(s.ramTotalMB)}`],
+    disk: s.disk == null ? [s.diskMBs, 'MB/s', 'read + write'] : [Math.round(s.disk), '%', `${s.diskMBs} MB/s`], gpu: s.gpu == null ? ['—', '', 'not available on Mac'] : [Math.round(s.gpu), '%', topBy('g', '%')], net: [s.netKBs >= 1024 ? (s.netKBs / 1024).toFixed(1) : s.netKBs, s.netKBs >= 1024 ? 'MB/s' : 'KB/s', 'all adapters'],
+  };
+}
+function topBy(k, unit) { const p = (S.perf.procs || []).filter((x) => x.n !== 'Idle').sort((a, b) => b[k] - a[k])[0]; return p && p[k] > 0.5 ? `${p.n} ${p[k]}${unit}` : ''; }
+function updateLive() {
+  const v = liveVals(); if (!v) return;
+  for (const k of Object.keys(v)) {
+    const m = $(`[data-meter="${k}"]`);
+    if (m) { $('.val', m).innerHTML = `${v[k][0]}<small>${v[k][1]}</small>`; $('.x', m).textContent = v[k][2]; }
+    const mini = $(`[data-mini="${k}"]`);
+    if (mini) { const pct = k === 'net' ? Math.min(100, (S.perf.netKBs / 12800) * 100) : v[k][1] === 'MB/s' ? Math.min(100, v[k][0] / 5) : v[k][0] === '—' ? 0 : v[k][0]; $('i', mini).style.width = pct + '%'; $('b', mini).textContent = `${v[k][0]}${v[k][1] === '%' ? '%' : ' ' + v[k][1]}`; mini.querySelector('.bar').className = 'bar' + (pct > 90 ? ' bad' : pct > 70 ? ' warn' : ''); }
+  }
+  drawCharts();
+  if (S.page === 'processes' || S.page === 'apps') liveCells();
+  const top = $('#liveTop'); if (top) top.innerHTML = liveTopRows();
+}
+function drawCharts() {
+  for (const c of $$('canvas[data-chart]')) {
+    const k = c.dataset.chart; const data = S.hist[k]; const w = c.clientWidth; const hgt = c.clientHeight; if (!w) continue;
+    const dpr = devicePixelRatio || 1; if (c.width !== w * dpr) { c.width = w * dpr; c.height = hgt * dpr; }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hgt);
+    if (data.length < 2) continue;
+    const max = k === 'net' ? Math.max(64, ...data) * 1.15 : 100; const n = 90; const step = w / (n - 1); const x0 = w - (data.length - 1) * step;
+    const pts = data.map((v, i) => [x0 + i * step, hgt - 2 - (Math.min(v, max) / max) * (hgt - 4)]);
+    const grad = g.createLinearGradient(0, 0, 0, hgt); grad.addColorStop(0, COLORS[k] + '55'); grad.addColorStop(1, COLORS[k] + '00');
+    g.beginPath(); g.moveTo(pts[0][0], hgt); pts.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(pts[pts.length - 1][0], hgt); g.fillStyle = grad; g.fill();
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = COLORS[k]; g.lineWidth = 1.6;
+    if (!document.body.classList.contains('noglow')) { g.shadowColor = COLORS[k]; g.shadowBlur = 8; }
+    g.stroke(); g.shadowBlur = 0;
+  }
+}
+const meter = (k, label) => { const v = liveVals(); return `<div class="card meter s2" data-meter="${k}" style="grid-column:span 1"><div class="lab"><span class="dot" style="background:${COLORS[k]};box-shadow:0 0 8px ${COLORS[k]}"></span>${label}</div>
+  <div class="val">${v ? `${v[k][0]}<small>${v[k][1]}</small>` : '—'}</div><div class="x">${v ? esc(v[k][2]) : 'waiting for data'}</div><canvas data-chart="${k}"></canvas></div>`; };
+const mini = (k, label) => `<div class="mini" data-mini="${k}"><span class="lab">${label}</span><div class="bar"><i style="width:0"></i></div><b>—</b></div>`;
+function liveTopRows() {
+  if (!S.perf) return '<tr><td class="faint" colspan="4">Waiting for live data…</td></tr>';
+  const nCores = 1;
+  return (S.perf.procs || []).filter((p) => p.n !== 'Idle').sort((a, b) => b.c - a.c || b.m - a.m).slice(0, 8).map((p) =>
+    `<tr><td><div class="nm"><span class="ell">${esc(p.n)}</span><span class="faint num">${p.p}</span></div></td><td class="r num">${(p.c * nCores).toFixed(1)}%</td><td class="r num">${fmtMB(p.m)}</td><td class="r num">${p.g ? p.g + '%' : '—'}</td></tr>`).join('');
+}
+function liveCells() {
+  if (!S.perf) return; const by = new Map(S.perf.procs.map((p) => [p.p, p]));
+  for (const td of $$('[data-lc]')) {
+    const pids = td.dataset.pids.split(',').map(Number); let c = 0; let m = 0; let any = false;
+    for (const pid of pids) { const p = by.get(pid); if (p) { any = true; c += p.c; m += p.m; } }
+    if (!any) continue;
+    td.textContent = td.dataset.lc === 'c' ? c.toFixed(1) + '%' : fmtMB(m);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ pages
+PAGES.dashboard = () => {
+  if (S.scanning) return head('Dashboard', 'Watchtower is looking through this PC.') + `<div class="grid">${scanCard()}</div>` + dashLive();
+  if (!S.res) {
+    return `<div class="grid"><div class="card s12 hero">${LOGO}<div><h1>Let's check this ${PCNAME()}</h1><p>Watchtower looks for spyware, remote-access trojans, hidden startup tricks and anything slowing your ${PCNAME()} down, then shows exactly where each thing lives and how to fix it. Nothing is changed unless you click a fix.</p>
+      <div class="split"><button class="btn primary" data-act="scan">${ico('scan')} Run a deep scan</button><button class="btn" data-act="scanQuick">Quick scan</button></div></div></div></div>` + dashLive();
+  }
+  const r = S.res; const fs = r.findings.filter((f) => !f.trusted);
+  const sec = fs.filter((f) => f.cat !== 'speed'); const n = (s) => sec.filter((f) => f.sev === s).length;
+  const verdict = n('threat') ? 'Threat found' : n('high') ? 'Needs attention' : n('medium') ? 'Worth a look' : 'Looking clean';
+  const spdN = fs.filter((f) => f.cat === 'speed' && SEV[f.sev] <= 2).length;
+  const sys = r.perf.system || {};
+  const top = sec.slice(0, 6);
+  const cov = r.coverage || {};
+  return head('Dashboard', `Last scan ${ago(r.meta && r.meta.time)} · ${r.meta && r.meta.deep ? 'deep' : 'quick'} · took ${(r.meta && r.meta.seconds) || r.collectSeconds || '?'}s`,
+    isMac() ? '' : `<button class="btn" data-act="mp" data-k="scan" data-t="quick">${ico('shield')} Defender quick scan</button>`) +
+  `<div class="grid row-eq">
+    <div class="card pad s3 score">${ring(r.score, 'security')}<div class="verdict">${verdict}</div><div class="pills">${['threat', 'high', 'medium', 'low'].filter((s) => n(s)).map((s) => `<span class="tag ${s}">${n(s)} ${SEVNAME[s].toLowerCase()}</span>`).join('') || '<span class="tag ok">No issues</span>'}</div>
+      <div class="foot"><button class="btn sm" data-page="threats">See details ${ico('chev')}</button></div></div>
+    <div class="card pad s3 score">${ring(r.speedScore, 'speed')}<div class="verdict">${r.speedScore >= 85 ? 'Running well' : r.speedScore >= 60 ? 'Some slowdowns' : 'Slowed down'}</div><div class="pills"><span class="tag">${r.perf.processCount} processes</span><span class="tag">${r.perf.loginItems} start with Windows</span></div>
+      <div class="foot"><button class="btn sm" data-page="speed">${spdN ? `${spdN} tip(s)` : 'Speed'} ${ico('chev')}</button></div></div>
+    <div class="card pad s3"><h2>${ico('shield')} Protection</h2><div class="fill">${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}</div>
+      <div class="foot split">${isMac() ? '<button class="btn sm" data-act="open" data-w="openSecurity">Privacy &amp; Security</button><button class="btn sm" data-act="open" data-w="openUpdates">Software Update</button>' : '<button class="btn sm" data-act="mp" data-k="update">Update definitions</button><button class="btn sm" data-act="open" data-w="openSecurity">Windows Security</button>'}</div></div>
+    <div class="card pad s3"><h2>${ico('cpu')} This ${PCNAME()}</h2><div class="kv fill">
+      <span>Computer</span><span>${esc(r.host.name)}</span><span>${isMac() ? 'macOS' : 'Windows'}</span><span>${esc((sys.osName || '').replace('Microsoft ', ''))} ${esc(isMac() ? '' : sys.displayVersion || '')}</span>
+      <span>Processor</span><span title="${esc(sys.cpu)}">${esc((sys.cpu || '').replace(/\(R\)|\(TM\)|Processor|CPU/g, '').replace(/\s+/g, ' '))}</span>
+      <span>Memory</span><span>${fmtMB(sys.ramTotalMB)}${sys.ramSpeed ? ` · ${sys.ramSpeed} MHz` : ''}</span><span>Graphics</span><span>${esc(((sys.gpus || []).find((g) => !/basic|microsoft|trigger/i.test(g.name)) || (sys.gpus || [])[0] || {}).name || '—')}</span>
+      <span>Up for</span><span>${sys.uptimeDays != null ? sys.uptimeDays + ' days' : '—'}</span></div></div>
+  </div>
+  <div class="grid row-eq">
+    <div class="card s8"><div class="pad" style="padding-bottom:6px"><h2>Needs your attention<span class="grow"></span>${sec.length > 6 ? `<button class="btn sm" data-page="threats">All ${sec.length}</button>` : ''}</h2></div>
+      <div class="list fill">${top.length ? top.map((f) => findingHtml(f)).join('') : `<div class="empty"><div class="okmark">${ico('check')}</div><div class="big">Nothing suspicious</div>Every check came back clean.</div>`}</div></div>
+    <div class="card pad s4"><h2>Live <span class="live">now</span></h2><div class="fill">${mini('cpu', 'CPU')}${mini('ram', 'Memory')}${mini('disk', 'Disk')}${mini('gpu', 'GPU')}${mini('net', 'Network')}</div>
+      <div class="foot"><button class="btn sm" data-page="speed">Open Speed ${ico('chev')}</button></div></div>
+  </div>
+  <div class="grid"><div class="card pad s12"><h2>What was checked</h2><div class="tiles">
+    ${[['processes', 'processes'], ['autoruns', 'auto-start entries'], ['tasks', 'scheduled tasks'], ['services', 'services'], ['drivers', 'drivers'], ['hijackPoints', 'hijack points'], ['dlls', 'loaded DLLs'], ['files', 'recent files'], ['signatures', 'signatures verified'], ['connections', 'connections'], ['fwRules', 'firewall rules'], ['extensions', 'browser extensions']]
+      .map(([k, l]) => `<div class="tile"><b>${cov[k] ?? '—'}</b><span>${l}</span></div>`).join('')}</div></div></div>`;
+};
+const dashLive = () => `<div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">${meter('cpu', 'CPU')}${meter('ram', 'Memory')}${meter('disk', 'Disk')}${meter('gpu', 'GPU')}${meter('net', 'Network')}</div>`;
+
+PAGES.threats = () => {
+  if (!S.res) return head('Threats', 'Spyware, RATs, hijacks and risky settings.') + needScan('security findings');
+  const all = S.res.findings.filter((f) => f.cat !== 'speed');
+  const cats = {}; for (const f of all) if (!f.trusted) cats[f.cat] = (cats[f.cat] || 0) + 1;
+  let list = all.filter((f) => (S.f.sev === 'trusted' ? f.trusted : !f.trusted));
+  if (S.f.sev === 'high') list = list.filter((f) => SEV[f.sev] <= 1); else if (S.f.sev === 'medium') list = list.filter((f) => f.sev === 'medium'); else if (S.f.sev === 'low') list = list.filter((f) => SEV[f.sev] >= 3);
+  if (S.f.cat !== 'all') list = list.filter((f) => f.cat === S.f.cat);
+  const files = all.filter((f) => !f.trusted && f.file).map((f) => f.file);
+  const d = S.res.defender || {};
+  return head('Threats', 'Every finding says why it was flagged and exactly where it lives.',
+    isMac() ? '' : `<button class="btn" data-act="defAll" ${files.length ? '' : 'disabled'}>${ico('shield')} Double-check ${files.length} file(s) with Defender</button>`) +
+  `<div class="tools"><div class="seg">${[['all', 'All'], ['high', 'Threat & high'], ['medium', 'Medium'], ['low', 'Low'], ['trusted', 'Trusted']].map(([k, l]) => `<button class="${S.f.sev === k ? 'on' : ''}" data-fsev="${k}">${l}</button>`).join('')}</div>
+    <span class="chip ${S.f.cat === 'all' ? 'on' : ''}" data-fcat="all">All areas</span>${Object.entries(cats).map(([c, n]) => `<span class="chip ${S.f.cat === c ? 'on' : ''}" data-fcat="${c}">${CATNAME[c] || c} <span class="c">${n}</span></span>`).join('')}</div>
+  <div class="grid"><div class="card s8"><div class="list">${list.length ? list.map((f) => findingHtml(f)).join('') : `<div class="empty"><div class="okmark">${ico('check')}</div><div class="big">Nothing here</div>No findings match this filter.</div>`}</div></div>
+    <div class="s4" style="display:flex;flex-direction:column;gap:14px">${isMac() ? macSide() : `
+      <div class="card pad"><h2>${ico('shield')} Microsoft Defender</h2>
+        <div class="kv"><span>Definitions</span><span>${esc(d.sigVersion || '—')} (${d.sigAgeDays ?? '?'} d)</span><span>Last quick scan</span><span>${esc(ago(d.quickScan))}</span><span>Last full scan</span><span>${esc(ago(d.fullScan))}</span></div>
+        <div class="acts" style="margin-top:14px"><button class="btn sm" data-act="mp" data-k="scan" data-t="quick">Quick scan</button><button class="btn sm" data-act="mp" data-k="scan" data-t="full">Full scan</button>
+          <button class="btn sm" data-act="mp" data-k="scan" data-t="offline">Offline scan</button><button class="btn sm" data-act="mp" data-k="update">Update definitions</button><button class="btn sm" data-act="mp" data-k="remove">Remove active threats</button></div></div>
+      <div class="card pad"><h2>Defender history</h2>${(S.res.threats || []).length ? S.res.threats.map((t) => `<div class="chk">${sevDot(t.active ? 'threat' : 'ok')}<div style="min-width:0"><div class="ell"><b>${esc(t.name)}</b></div><div class="path ell">${esc(t.paths[0] || '')}</div></div><span class="d">${esc(t.statusText)}<br>${esc((t.time || '').slice(0, 10))}</span></div>`).join('') : '<div class="sub">Defender has no detections on record.</div>'}</div>
+      <div class="card pad"><h2>Accounts & certificates</h2><div class="kv"><span>Admins</span><span>${esc((S.res.admins || []).map((a) => a.split('\\').pop()).join(', '))}</span><span>Enabled accounts</span><span>${(S.res.users || []).filter((u) => u.enabled).length}</span><span>Root certificates checked</span><span>${(S.res.certs || []).length}</span></div>
+        <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="open" data-w="openUsers">Accounts</button><button class="btn sm" data-act="open" data-w="openCerts">Certificates</button></div></div>`}
+    </div></div>`;
+};
+const macSide = () => {
+  const r = S.res;
+  return `<div class="card pad"><h2>${ico('shield')} macOS protection</h2>${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}
+      <p class="sub" style="margin:12px 0 0">XProtect is the antivirus built into macOS. It updates itself and removes known malware automatically.</p>
+      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="open" data-w="openSecurity">Privacy &amp; Security</button><button class="btn sm" data-act="open" data-w="openUpdates">Software Update</button></div></div>
+    <div class="card pad"><h2>Accounts &amp; profiles</h2><div class="kv"><span>Admins</span><span>${esc((r.admins || []).join(', '))}</span><span>User accounts</span><span>${(r.users || []).length}</span><span>Configuration profiles</span><span>${((r.mac && r.mac.profiles.profiles) || []).length}</span><span>Extra trusted certificates</span><span>${(r.certs || []).length}</span></div>
+      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="open" data-w="openUsers">Users &amp; Groups</button><button class="btn sm" data-act="open" data-w="openProfiles">Device Management</button></div></div>`;
+};
+
+PAGES.speed = () => {
+  const r = S.res; const sp = r ? r.findings.filter((f) => f.cat === 'speed' && !f.trusted) : [];
+  const p = r && r.perf;
+  return head('Speed', `What is slowing this ${PCNAME()} down right now, and what to do about it.`, r ? `<button class="btn" data-act="open" data-w="openStartupApps">${ico('rocket')} ${isMac() ? 'Login Items' : 'Startup apps'}</button>` : '') + dashLive() +
+  `<div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>Tips for this PC</h2></div><div class="list fill">${!r ? '<div class="empty">Run a scan to get tips.</div>' : sp.length ? sp.map((f) => findingHtml(f, true)).join('') : `<div class="empty"><div class="okmark">${ico('check')}</div><div class="big">No slowdowns found</div></div>`}</div></div>
+    <div class="card s5"><div class="pad" style="padding-bottom:4px"><h2>Busiest right now <span class="live">live</span></h2></div><div class="fill"><table class="tbl"><thead><tr><th>Process</th><th class="r">CPU</th><th class="r">Memory</th><th class="r">GPU</th></tr></thead><tbody id="liveTop">${liveTopRows()}</tbody></table></div></div></div>` +
+  (p ? `<div class="grid row-eq"><div class="card pad s6"><h2>Space you can free<span class="grow"></span><button class="btn sm primary" data-act="clean">Clean safe items</button></h2><div class="fill">
+      ${(p.junk || []).filter((j) => j.mb > 0).sort((a, b) => b.mb - a.mb).map((j) => `<div class="chk">${sevDot(j.cleanable ? 'ok' : 'info')}<div style="min-width:0"><div>${esc(j.name)}</div><div class="path ell">${esc(j.path)}</div></div><span class="d num">${fmtMB(j.mb)}<br><span class="faint">${j.cleanable ? 'safe to clean' : 'managed by its app'}</span></span></div>`).join('')}
+      </div><div class="foot sub">${isMac() ? '"Clean" only empties crash reports and Xcode build data older than a day. Caches and the Trash are left alone.' : '"Clean" only empties temp files, crash dumps and error reports older than a day. Caches are left to their apps.'}</div></div>
+    <div class="card pad s6"><h2>Drives & settings</h2><div class="fill">
+      ${(p.disks || []).map((d) => { const used = 100 - (d.freeGB / d.sizeGB) * 100; return `<div style="margin-bottom:12px"><div class="split"><b>${esc(d.drive)} ${esc(d.label)}</b><span class="right sub num">${d.freeGB} GB free of ${d.sizeGB} GB</span></div><div class="bar ${used > 92 ? 'bad' : used > 80 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${used}%"></i></div></div>`; }).join('')}
+      <div class="kv" style="margin-top:6px">${(p.physical || []).map((d) => `<span>${esc(d.media)} · ${esc(d.bus)}</span><span>${esc(d.name)} · ${esc(d.health)}</span>`).join('')}
+        <span>${isMac() ? 'Power mode' : 'Power plan'}</span><span>${esc(p.power.plan || '—')}</span>${isMac() ? (p.power.battery ? `<span>Battery</span><span>${p.power.charge}% · ${p.power.onAC ? 'charging' : 'on battery'}</span>` : '') : `<span>Game Mode</span><span>${p.tweaks.gameMode ? 'On' : 'Off'}</span><span>GPU scheduling</span><span>${p.tweaks.hags ? 'On' : 'Off'}</span>`}
+        ${isMac() ? '' : `<span>Pending restart</span><span>${p.pendingReboot ? 'Yes' : 'No'}</span>`}<span>RAM in use at scan</span><span>${p.ramPct}%</span></div></div>
+      <div class="foot split">${isMac() ? '<button class="btn sm" data-act="open" data-w="openPower">Battery</button><button class="btn sm" data-act="open" data-w="openStorage">Storage</button>' : '<button class="btn sm" data-act="open" data-w="openPower">Power</button><button class="btn sm" data-act="open" data-w="openGaming">Game Mode</button><button class="btn sm" data-act="open" data-w="openGraphics">Graphics</button>'}</div></div></div>` : '');
+};
+
+PAGES.apps = () => {
+  if (!S.res) return head('Apps', 'Everything running, grouped by program.') + needScan('running apps');
+  let list = S.res.apps.filter((a) => a.kind !== 'protected');
+  if (S.f.appBg) list = list.filter((a) => a.background);
+  const q = S.f.appQ.toLowerCase(); if (q) list = list.filter((a) => (a.name + ' ' + a.exe + ' ' + (a.company || '')).toLowerCase().includes(q));
+  return head('Apps', `${S.res.apps.length} programs running when the scan ran; CPU and memory update live.`) +
+  `<div class="tools"><input class="input" placeholder="Search apps" data-in="appQ" value="${esc(S.f.appQ)}"><div class="seg"><button class="${!S.f.appBg ? 'on' : ''}" data-appbg="0">All</button><button class="${S.f.appBg ? 'on' : ''}" data-appbg="1">Background only</button></div></div>
+  <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>App</th><th>Publisher</th><th class="r">Processes</th><th class="r">CPU</th><th class="r">Memory</th><th class="r">Connections</th><th></th><th></th></tr></thead><tbody>
+  ${list.map((a) => `<tr><td><div class="nm">${iconImg(a.path)}<span class="ell" title="${esc(a.path || '')}">${esc(a.name)}</span>${a.background ? '<span class="tag">background</span>' : ''}</div></td>
+    <td class="faint ell" style="max-width:200px">${esc(a.company || (a.kind === 'system' ? 'Windows' : '—'))}</td><td class="r num">${a.count}</td>
+    <td class="r num" data-lc="c" data-pids="${a.pids.join(',')}">${a.cpu}%</td><td class="r num" data-lc="m" data-pids="${a.pids.join(',')}">${fmtMB(a.memMB)}</td><td class="r num">${a.conns || '—'}</td><td>${sevTag(a.sev)}</td>
+    <td><div class="rowacts">${a.path ? `<button class="btn sm" data-act="reveal" data-p="${esc(a.path)}">${ico('folder')}</button>` : ''}${a.kind !== 'system' ? `<button class="btn sm danger" data-act="killApp" data-pids="${a.pids.join(',')}" data-n="${esc(a.name)}">End</button>` : ''}</div></td></tr>`).join('')}
+  </tbody></table></div></div>`;
+};
+
+PAGES.processes = () => {
+  if (!S.res) return head('Processes', 'Every process with its signature and location.') + needScan('processes');
+  const [key, dir] = S.f.procSort;
+  const q = S.f.procQ.toLowerCase();
+  let list = S.res.processes.filter((p) => p.pid > 4);
+  if (q) list = list.filter((p) => `${p.name} ${p.pid} ${p.path || ''} ${p.signer || ''} ${p.cmd || ''}`.toLowerCase().includes(q));
+  const live = S.perf ? new Map(S.perf.procs.map((p) => [p.p, p])) : new Map();
+  const val = (p) => key === 'cpu' ? (live.get(p.pid) || {}).c ?? p.cpu : key === 'mem' ? (live.get(p.pid) || {}).m ?? p.memMB : key === 'name' ? p.name.toLowerCase() : key === 'pid' ? p.pid : key === 'sev' ? SEV[p.sev] ?? 9 : (p.signer || '~').toLowerCase();
+  list.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir);
+  const th = (k, l, r) => `<th class="${r ? 'r' : ''} ${key === k ? 'sorted' : ''}" data-sort="${k}">${l}${key === k ? (dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+  return head('Processes', `${list.length} processes · click a column to sort`) +
+  `<div class="tools"><input class="input" placeholder="Search name, PID, path, signer, command line" data-in="procQ" value="${esc(S.f.procQ)}" style="min-width:340px"></div>
+  <div class="card"><div class="scroll"><table class="tbl"><thead><tr>${th('name', 'Name')}${th('pid', 'PID', 1)}${th('cpu', 'CPU', 1)}${th('mem', 'Memory', 1)}${th('signer', 'Signed by')}<th>Location</th>${th('sev', 'Flag')}<th></th></tr></thead><tbody>
+  ${list.slice(0, 400).map((p) => `<tr title="${esc(p.cmd || '')}"><td><div class="nm">${iconImg(p.path)}<span class="ell">${esc(p.name)}</span>${p.hidden ? '<span class="tag">no window</span>' : ''}</div></td><td class="r num faint">${p.pid}</td>
+    <td class="r num" data-lc="c" data-pids="${p.pid}">${p.cpu}%</td><td class="r num" data-lc="m" data-pids="${p.pid}">${fmtMB(p.memMB)}</td>
+    <td class="ell" style="max-width:170px">${p.os ? `<span class="faint">${isMac() ? 'Apple' : 'Windows'}</span>` : p.sigStatus === 'Valid' ? esc(p.signer) : `<span style="color:var(--medium)">${p.sigStatus === 'NotSigned' ? 'Not signed' : esc(p.sigStatus || '—')}</span>`}</td>
+    <td class="path ell" style="max-width:320px">${esc(p.path || '')}</td><td>${sevTag(p.sev)}</td>
+    <td><div class="rowacts">${p.path ? `<button class="btn sm" data-act="reveal" data-p="${esc(p.path)}" title="Show in folder">${ico('folder')}</button><button class="btn sm" data-act="defOne" data-p="${esc(p.path)}" title="Check with Defender">${ico('shield')}</button>` : ''}<button class="btn sm danger" data-act="kill" data-pid="${p.pid}" data-n="${esc(p.name)}">End</button></div></td></tr>`).join('')}
+  </tbody></table></div></div>`;
+};
+
+PAGES.network = () => {
+  if (!S.res) return head('Network', 'Who your PC is talking to.') + needScan('network connections');
+  const r = S.res; const q = S.f.netQ.toLowerCase();
+  let list = r.network.filter((c) => !S.f.netEst || c.state === 'Established');
+  if (q) list = list.filter((c) => `${c.proc} ${c.remote} ${c.rport} ${c.lport}`.toLowerCase().includes(q));
+  list.sort((a, b) => (b.flag ? 1 : 0) - (a.flag ? 1 : 0) || a.proc.localeCompare(b.proc));
+  const nf = r.findings.filter((f) => f.cat === 'network' && !f.trusted);
+  const listen = r.network.filter((c) => c.state === 'Listen');
+  return head('Network', `${r.network.filter((c) => c.state === 'Established').length} open connections · ${listen.length} listening ports${isMac() ? ' (your apps)' : ` · ${r.fwRules.length} inbound firewall allow-rules`}`) +
+  (nf.length ? `<div class="grid"><div class="card s12"><div class="list">${nf.map((f) => findingHtml(f, true)).join('')}</div></div></div><div style="height:14px"></div>` : '') +
+  `<div class="tools"><input class="input" placeholder="Search process, address or port" data-in="netQ" value="${esc(S.f.netQ)}"><div class="seg"><button class="${S.f.netEst ? 'on' : ''}" data-netest="1">Established</button><button class="${!S.f.netEst ? 'on' : ''}" data-netest="0">All states</button></div></div>
+  <div class="grid"><div class="card s8"><div class="scroll"><table class="tbl"><thead><tr><th>Process</th><th>Remote address</th><th class="r">Port</th><th>State</th><th></th></tr></thead><tbody>
+    ${list.slice(0, 500).map((c) => `<tr><td><div class="nm">${iconImg(c.path)}<span class="ell">${esc(c.proc)}</span><span class="faint num">${c.pid}</span></div></td><td class="mono ell" style="max-width:300px">${esc(c.remote)}</td><td class="r num">${c.rport || c.lport}</td><td class="faint">${esc(c.state)}</td><td>${c.flag ? `<span class="tag high">${esc(c.flag)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="faint">No connections.</td></tr>'}
+  </tbody></table></div></div>
+  <div class="s4" style="display:flex;flex-direction:column;gap:14px"><div class="card pad"><h2>Remote access</h2>
+      ${isMac() ? '' : `<div class="chk">${sevDot(r.remote.rdp ? 'medium' : 'ok')}<span>Remote Desktop</span><span class="d">${r.remote.rdp ? 'On' : 'Off'}</span></div>
+      <div class="chk">${sevDot(r.remote.assistance ? 'low' : 'ok')}<span>Remote Assistance</span><span class="d">${r.remote.assistance ? 'Allowed' : 'Off'}</span></div>`}
+      ${Object.entries(r.remote.services || {}).map(([k, v]) => `<div class="chk">${sevDot(v === 'Running' ? 'medium' : 'ok')}<span>${esc(k)}</span><span class="d">${esc(v)}</span></div>`).join('')}</div>
+    <div class="card pad"><h2>Listening ports</h2><div style="max-height:260px;overflow:auto">${listen.slice(0, 60).map((c) => `<div class="chk"><span class="num" style="width:56px">${c.lport}</span><span class="ell">${esc(c.proc)}</span><span class="d mono">${esc(c.local)}</span></div>`).join('')}</div></div>
+    <div class="card pad"><h2>DNS servers</h2>${(r.dns || []).map((d) => `<div class="chk"><span>${esc(d.iface)}</span><span class="d mono">${esc((d.servers || []).join(', '))}</span></div>`).join('') || '<div class="sub">—</div>'}
+      <div class="foot"><button class="btn sm" data-act="open" data-w="openFirewall">Firewall rules</button></div></div></div></div>`;
+};
+
+PAGES.startup = () => {
+  if (!S.res) return head('Startup', 'Everything that starts by itself.') + needScan('startup items');
+  const kinds = isMac() ? [...new Set(S.res.autoruns.map((a) => a.kind))] : ['Run key', 'Startup folder', 'Scheduled task', 'Service', 'Driver'];
+  const all = S.res.autoruns;
+  const list = (S.f.startKind === 'all' ? all : all.filter((a) => a.kind === S.f.startKind)).slice().sort((a, b) => (SEV[a.sev] ?? 9) - (SEV[b.sev] ?? 9) || (a.display || a.name).localeCompare(b.display || b.name));
+  const fids = new Map(S.res.findings.map((f) => [f.autorun, f]));
+  const hj = S.res.findings.filter((f) => (f.cat === 'hijack' || f.cat === 'wmi') && !f.trusted);
+  const canDisable = (a) => (isMac() ? !!a.file : ['Run key', 'Startup folder', 'Scheduled task', 'Service'].includes(a.kind)) && a.enabled !== false;
+  return head('Startup', `${all.length} auto-start entries shown (${isMac() ? 'Apple\'s own launch agents are hidden' : 'trusted Windows services and drivers are hidden'})`, `<button class="btn" data-act="open" data-w="openStartupApps">${ico('rocket')} ${isMac() ? 'Login Items' : 'Windows Startup apps'}</button>`) +
+  (hj.length ? `<div class="card" style="margin-bottom:14px"><div class="pad" style="padding-bottom:4px"><h2>Hijack points & WMI</h2></div><div class="list">${hj.map((f) => findingHtml(f, true)).join('')}</div></div>` : '') +
+  `<div class="tools"><span class="chip ${S.f.startKind === 'all' ? 'on' : ''}" data-skind="all">All <span class="c">${all.length}</span></span>${kinds.map((k) => `<span class="chip ${S.f.startKind === k ? 'on' : ''}" data-skind="${k}">${k.replace(/ \(.+\)$/, '')}s${/\(/.test(k) ? ' ' + k.match(/\(.+\)/)[0] : ''} <span class="c">${all.filter((a) => a.kind === k).length}</span></span>`).join('')}</div>
+  <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Command</th><th>Signed by</th><th class="r">RAM</th><th>Flag</th><th></th></tr></thead><tbody>
+  ${list.map((a) => { const f = fids.get(a.id); return `<tr title="${esc((a.reasons || []).join('\n'))}"><td><div class="nm">${iconImg(a.exe)}<span class="ell">${esc(a.display || a.name)}</span>${a.enabled === false ? '<span class="tag">disabled</span>' : ''}</div></td>
+    <td class="faint">${esc(a.kind)}</td><td class="path ell" style="max-width:380px">${esc(a.command || '')}</td>
+    <td class="ell" style="max-width:150px">${a.sigStatus === 'missing' ? '<span style="color:var(--medium)">file missing</span>' : a.os ? `<span class="faint">${isMac() ? 'Apple' : 'Windows'}</span>` : a.sigStatus === 'Valid' ? esc(a.signer) : '<span style="color:var(--medium)">Not signed</span>'}</td>
+    <td class="r num">${a.memMB ? fmtMB(a.memMB) : '—'}</td><td>${sevTag(a.sev)}</td>
+    <td><div class="rowacts">${a.exe && a.sigStatus !== 'missing' ? `<button class="btn sm" data-act="reveal" data-p="${esc(a.target || a.exe)}">${ico('folder')}</button>` : ''}${!isMac() && (a.kind === 'Run key' || a.kind === 'Service' || a.kind === 'Driver') ? `<button class="btn sm" data-act="regedit" data-k="${esc(a.location)}">${ico('list')}</button>` : ''}
+      ${canDisable(a) ? `<button class="btn sm danger" data-act="disableAuto" data-id="${a.id}" data-fid="${f ? f.id : ''}" data-n="${esc(a.display || a.name)}">Disable</button>` : ''}</div></td></tr>`; }).join('')}
+  </tbody></table></div></div>`;
+};
+
+PAGES.privacy = () => {
+  if (!S.res) return head('Privacy', 'Camera, microphone, location and browser extensions.') + needScan('privacy information');
+  const pv = S.res.privacy.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || String(b.start || '').localeCompare(String(a.start || '')));
+  const ex = S.res.extensions || [];
+  const byCap = (c) => pv.filter((p) => p.cap === c);
+  const capCard = (c, label, w) => { const l = byCap(c); return `<div class="card pad s4"><h2>${label}${l.some((p) => p.active) ? '<span class="live">in use now</span>' : ''}</h2><div class="fill">${l.slice(0, 8).map((p) => `<div class="chk">${sevDot(p.active ? 'medium' : 'ok')}<span class="ell" style="max-width:220px" title="${esc(p.app.replace(/#/g, '\\'))}">${esc(appName(p.app))}</span><span class="d">${p.active ? 'now' : esc(ago(p.stop || p.start))}</span></div>`).join('') || '<div class="sub">No app has used it.</div>'}</div><div class="foot"><button class="btn sm" data-act="open" data-w="${w}">Privacy settings</button></div></div>`; };
+  return head('Privacy', 'Which apps used your camera, microphone and location, and what your browser extensions can see.') +
+  (isMac() ? `<div class="grid"><div class="card pad s12"><h2>${ico('eye')} Camera, microphone and location</h2><p class="sub" style="margin:0 0 14px">macOS keeps the history of which app used your camera or microphone private, even from Watchtower. You can see and change which apps are allowed in System Settings. The green or orange dot in the menu bar shows when the camera or microphone is on right now.</p>
+    <div class="acts"><button class="btn sm" data-act="open" data-w="openPrivacyCam">Camera</button><button class="btn sm" data-act="open" data-w="openPrivacyMic">Microphone</button><button class="btn sm" data-act="open" data-w="openPrivacyLoc">Location</button></div></div></div>` : `<div class="grid row-eq">${capCard('webcam', 'Camera', 'openPrivacyCam')}${capCard('microphone', 'Microphone', 'openPrivacyMic')}${capCard('location', 'Location', 'openPrivacyLoc')}</div>`) + `
+  <div class="grid"><div class="card s12"><div class="pad" style="padding-bottom:4px"><h2>Browser extensions<span class="grow"></span><span class="sub" style="text-transform:none;letter-spacing:0">${ex.length} found in Chrome, Edge, Brave, Vivaldi, Opera and Firefox</span></h2></div>
+    <table class="tbl"><thead><tr><th>Extension</th><th>Browser</th><th>Source</th><th>Can access</th><th>Flag</th><th></th></tr></thead><tbody>
+    ${ex.map((e) => `<tr title="${esc(e.why || e.desc || '')}"><td><div><b>${esc(e.name)}</b> <span class="faint">${esc(e.version)}</span>${e.enabled === false ? ' <span class="tag">off</span>' : ''}</div><div class="faint ell" style="max-width:360px">${esc(e.desc || '')}</div></td>
+      <td>${esc(e.browser)}<div class="faint">${esc(e.profile)}</div></td><td class="faint">${esc(e.source)}</td><td class="ell" style="max-width:260px">${e.broad ? '<span style="color:var(--medium)">every website</span>' : esc((e.hosts || []).slice(0, 2).join(', ') || '—')}${(e.sensitive || []).length ? `<div class="faint">${esc(e.sensitive.join(', '))}</div>` : ''}</td>
+      <td>${sevTag(e.sev)}</td><td><div class="rowacts"><button class="btn sm" data-act="openDir" data-p="${esc(e.dir)}">${ico('folder')}</button></div></td></tr>`).join('')}
+    </tbody></table></div></div>`;
+};
+
+PAGES.installed = () => {
+  if (!S.res) return head('Installed', 'Programs installed on this PC.') + needScan('installed programs');
+  const q = S.f.instQ.toLowerCase();
+  const list = S.res.installed.filter((a) => !q || `${a.name} ${a.publisher}`.toLowerCase().includes(q));
+  return head('Installed', `${S.res.installed.length} programs · newest first. Anything installed in the last 14 days is marked.`, `<button class="btn" data-act="open" data-w="openApps">Windows Apps settings</button>`) +
+  `<div class="tools"><input class="input" placeholder="Search programs" data-in="instQ" value="${esc(S.f.instQ)}"></div>
+  <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Program</th><th>Publisher</th><th>Version</th><th>Installed</th><th class="r">Size</th><th>For</th><th></th></tr></thead><tbody>
+  ${list.map((a) => `<tr><td><b>${esc(a.name)}</b> ${a.recent ? '<span class="tag medium">new</span>' : ''}</td><td class="faint ell" style="max-width:220px">${esc(a.publisher || '—')}</td><td class="faint">${esc(a.version || '')}</td>
+    <td class="num">${esc(a.installed || '—')}</td><td class="r num">${a.sizeMB ? fmtMB(a.sizeMB) : '—'}</td><td class="faint">${esc(a.scope || '')}</td>
+    <td><div class="rowacts">${a.location ? `<button class="btn sm" data-act="openDir" data-p="${esc(a.location)}">${ico('folder')}</button>` : ''}${a.uninstall || (isMac() && /\.app$/.test(a.location || '')) ? `<button class="btn sm danger" data-act="uninstall" data-n="${esc(a.name)}">${isMac() ? 'Move to Trash' : 'Uninstall'}</button>` : ''}</div></td></tr>`).join('')}
+  </tbody></table></div></div>`;
+};
+
+PAGES.quarantine = () => {
+  const q = S.q || { items: [], disabled: [] };
+  if (!S.q) wt.quarantine().then((r) => { S.q = r; if (S.page === 'quarantine') softRender(); });
+  return head('Quarantine', 'Files Watchtower moved into its locked vault, and startup items, rules and accounts it turned off. Everything here can be undone.') +
+  `<div class="grid row-eq"><div class="card s6"><div class="pad" style="padding-bottom:4px"><h2>${ico('lock')} Quarantined files</h2></div><div class="list fill">
+    ${q.items.length ? q.items.map((x) => `<div class="find"><div class="head" style="cursor:default">${sevDot('info')}<div style="min-width:0;flex:1"><div class="t">${esc(base(x.original))}</div><div class="path">${esc(x.original)}</div><div class="faint" style="font-size:12px">${esc(ago(x.date))} · ${fmtMB(x.size / 1048576)} · ${esc(x.why || '')}</div></div>
+      <div class="acts"><button class="btn sm" data-act="restore" data-id="${x.id}">Restore</button><button class="btn sm danger" data-act="deleteQ" data-id="${x.id}" data-n="${esc(base(x.original))}">Delete</button></div></div></div>`).join('') : '<div class="empty"><div class="big">Empty</div>Nothing has been quarantined.</div>'}</div></div>
+  <div class="card s6"><div class="pad" style="padding-bottom:4px"><h2>${ico('block')} Disabled items</h2></div><div class="list fill">
+    ${q.disabled.length ? q.disabled.map((x) => `<div class="find"><div class="head" style="cursor:default">${sevDot('info')}<div style="min-width:0;flex:1"><div class="t">${esc(x.label)}</div><div class="path">${esc(x.detail)}</div><div class="faint" style="font-size:12px">${esc(ago(x.date))}</div></div>
+      <div class="acts"><button class="btn sm" data-act="undo" data-id="${x.id}">Undo</button></div></div></div>`).join('') : '<div class="empty"><div class="big">Nothing disabled</div>Startup items, firewall rules and accounts you turn off appear here.</div>'}</div></div></div>`;
+};
+
+PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming soon. Until then, these checks find almost all phone spyware (stalkerware).') +
+  `<div class="grid"><div class="card s12 pad" style="display:flex;align-items:center;gap:22px;padding:22px 28px">${LOGO.replace('class="logo"', 'class="logo" style="width:58px;height:58px"')}<div><h1 style="font-size:21px">Watchtower mobile <span class="tag" style="vertical-align:middle">Coming soon</span></h1><p style="margin:0">A phone app that checks Android and iPhone for stalkerware, risky profiles and apps that track you is on the way. Follow the GitHub page to hear when it ships.</p></div></div></div>` +
+  `<div class="grid row-eq"><div class="card pad s6 prose"><h2>${ico('phone')} Android</h2><div class="fill">
+    <h3>1. Play Protect</h3><p>Play Store › your profile picture › Play Protect › Scan. Make sure "Scan apps with Play Protect" is on.</p>
+    <h3>2. Device admin apps</h3><p>Settings › Security (or Biometrics and security) › Device admin apps. Anything you don't recognise there can stop itself being uninstalled.</p>
+    <h3>3. Accessibility</h3><p>Settings › Accessibility › Installed apps. Stalkerware uses accessibility to read your screen and messages.</p>
+    <h3>4. Unknown sources</h3><p>Settings › Apps › Special app access › Install unknown apps. Nothing should be allowed unless you meant it.</p>
+    <h3>5. Hidden apps & battery</h3><p>Settings › Apps › show system apps. Look for generic names like "System Service", "Sync Services" or "Device Health" with no icon, and for apps with unrestricted battery use you don't use.</p></div></div>
+  <div class="card pad s6 prose"><h2>${ico('phone')} iPhone</h2><div class="fill">
+    <h3>1. Safety Check</h3><p>Settings › Privacy & Security › Safety Check › Manage Sharing & Access. It shows who you share location and data with and lets you stop it.</p>
+    <h3>2. Profiles</h3><p>Settings › General › VPN & Device Management. A configuration profile you didn't install can route your traffic or control the phone.</p>
+    <h3>3. Your Apple Account</h3><p>Settings › your name › Devices. Remove any device that isn't yours, then change your Apple Account password and turn on two-factor authentication.</p>
+    <h3>4. Lockdown Mode</h3><p>If you think you are targeted by advanced spyware: Settings › Privacy & Security › Lockdown Mode.</p>
+    <h3>5. Keep it updated</h3><p>Settings › General › Software Update. Updates close the holes commercial spyware uses.</p></div></div></div>
+  <div class="grid"><div class="card pad s12 prose"><h3>If you think someone is tracking you</h3><p>Removing stalkerware can alert the person who installed it. If your safety could be at risk, talk to a domestic-abuse support service first (for example the Coalition Against Stalkerware lists helplines at stopstalkerware.org), and keep evidence such as screenshots before deleting anything.</p></div></div>`;
+
+PAGES.adblock = () => head('Ad-blocker', '') + `<div class="card soonbox">${LOGO}<h1 style="margin:0 0 6px">Coming soon</h1><p class="sub" style="max-width:520px;margin:0 auto">A system-wide blocker for ads, trackers and known malware sites, built into Watchtower. It isn't ready yet.</p></div>`;
+
+PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
+  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.0</h3><ul>
+    <li>Watchtower now runs on macOS too: launch agents and daemons, kernel and system extensions, Gatekeeper, SIP, FileVault, firewall, profiles, code signatures and browser extensions.</li>
+    <li>A new glass installer with update and repair, and a proper uninstaller in Windows Settings.</li>
+    <li>A new engine written in JavaScript and PowerShell. Python is no longer needed, and the scanner always starts Windows PowerShell by its full path, so stale PATH entries can't break it.</li>
+    <li>Deep scan: processes, every auto-start point, scheduled tasks, services, drivers, hijack points, WMI subscriptions, COM, loaded DLLs, recently dropped files, firewall rules, certificates, accounts and browser extensions, with every file's signature verified.</li>
+    <li>Every finding shows why it was flagged, the exact registry key or file, and the evidence.</li>
+    <li>Microsoft Defender double-check of flagged files, plus quick, full and offline scans and definition updates.</li>
+    <li>One-click fixes with undo: quarantine and restore, disable startup items, turn off firewall rules and accounts, remove Defender exclusions, WMI subscriptions and hijacks.</li>
+    <li>Live CPU, memory, disk, GPU and network graphs, junk cleaning, and per-app usage.</li>
+    <li>New top-bar layout, a proper installer, and it runs as administrator.</li></ul></div>
+  <div class="card pad s4 prose"><h3>Earlier</h3><p>Version 2 added the glass window and the first Electron shell. Version 1 was the original Python scanner.</p></div></div>`;
+
+PAGES.settings = () => {
+  const st = S.settings;
+  const sw = (k, label, desc) => `<div class="set"><div class="grow"><b>${label}</b><span>${desc}</span></div><div class="sw ${st[k] ? 'on' : ''}" data-set="${k}"></div></div>`;
+  const trusted = S.res ? S.res.findings.filter((f) => f.trusted) : [];
+  return head('Settings', '') + `<div class="grid row-eq"><div class="card pad s6"><h2>Scanning</h2>
+    ${sw('deep', 'Deep scan', 'Also checks loaded DLLs, recently dropped files and every signature. Takes about two minutes.')}
+    ${sw('autoDefender', 'Double-check with Defender', 'After each scan, ask Microsoft Defender to scan every flagged file.')}
+    ${sw('scanOnStart', 'Scan when Watchtower opens', 'Start a scan automatically each time you open the app.')}
+    ${sw('notify', 'Notify when a scan finishes', 'Shows a Windows notification if Watchtower is in the background.')}</div>
+  <div class="card pad s6"><h2>Look & feel</h2>
+    ${sw('liveOnStart', 'Live performance graphs', 'Sample CPU, memory, disk, GPU and network once a second.')}
+    ${sw('glow', 'Glows', 'Soft light around scores, graphs and highlighted cards.')}
+    ${sw('reduceMotion', 'Reduce motion', 'Turn off animations.')}
+    <div class="foot kv"><span>Version</span><span>${esc(S.info.version)} · Electron ${esc(S.info.electron)}</span><span>Running as admin</span><span>${S.info.admin ? 'Yes' : 'No'}</span><span>Data folder</span><span class="mono">${esc(S.info.data)}</span></div></div></div>
+  <div class="grid"><div class="card s12"><div class="pad" style="padding-bottom:4px"><h2>Trusted items (${trusted.length})</h2></div><div class="list">${trusted.length ? trusted.map((f) => findingHtml(f)).join('') : '<div class="empty">Nothing trusted yet. Use "I trust this" on a finding to hide it from the scores.</div>'}</div></div></div>`;
+};
+
+// ------------------------------------------------------------------------------------------------ events
+document.addEventListener('click', async (e) => {
+  const w = e.target.closest('[data-win]'); if (w) return wt.win(w.dataset.win);
+  if (e.target.closest('#moreBtn')) return openMore();
+  if (e.target.closest('#topScan')) return startScan();
+  const pg = e.target.closest('[data-page]'); if (pg) return go(pg.dataset.page);
+  const t = e.target.closest('[data-fsev],[data-fcat],[data-skind],[data-appbg],[data-netest],[data-sort],[data-set]');
+  if (t) {
+    const d = t.dataset;
+    if (d.fsev) S.f.sev = d.fsev; if (d.fcat) S.f.cat = d.fcat; if (d.skind) S.f.startKind = d.skind; if (d.appbg) S.f.appBg = d.appbg === '1'; if (d.netest) S.f.netEst = d.netest === '1';
+    if (d.sort) S.f.procSort = S.f.procSort[0] === d.sort ? [d.sort, -S.f.procSort[1]] : [d.sort, ['name', 'signer'].includes(d.sort) ? 1 : -1];
+    if (d.set) { S.settings = await wt.setSettings({ [d.set]: !S.settings[d.set] }); applySettings(); }
+    return softRender();
+  }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const d = a.dataset; const fEl = a.closest('[data-fid]'); const f = fEl && S.res && S.res.findings.find((x) => x.id === fEl.dataset.fid);
+  switch (d.act) {
+    case 'toggle': { const id = fEl.dataset.fid; if (S.open.has(id)) S.open.delete(id); else S.open.add(id); fEl.classList.toggle('open'); break; }
+    case 'f': if (f) await runFinding(d.a, f, a); break;
+    case 'trust': if (f) { const r = await wt.trust(f.id, !f.trusted); if (r.ok) { S.res = r.result; softRender(); toast(f.trusted ? 'No longer trusted.' : 'Trusted. It won\'t count against your score.'); } break; }
+    case 'scan': return startScan();
+    case 'scanQuick': return startScan(false);
+    case 'defAll': checkDefender(S.res.findings.filter((x) => !x.trusted && x.file && x.cat !== 'speed').map((x) => x.file), true); break;
+    case 'defOne': checkDefender([d.p], true); break;
+    case 'reveal': report(await wt.reveal(d.p), ''); break;
+    case 'openDir': report(await wt.openDir(d.p), ''); break;
+    case 'regedit': report(await wt.regedit(d.k)); break;
+    case 'open': report(await wt.open(d.w), 'Opened.'); break;
+    case 'mp': {
+      if (d.k === 'scan' && d.t === 'offline' && !(await confirmBox('Restart and run an offline scan?', 'Windows will restart straight away and Microsoft Defender will scan before Windows loads (about 15 minutes). Save your work first.', 'Restart and scan'))) break;
+      if (d.k === 'remove' && !(await confirmBox(...CONFIRM.removeThreats()))) break;
+      if (d.k === 'scan') toast(d.t === 'full' ? 'Full Defender scan started. It can take an hour; you can keep using Watchtower.' : d.t === 'quick' ? 'Defender quick scan started…' : 'Preparing the offline scan…', 'info');
+      await busy(a, async () => report(await wt.mp(d.k, d.t)));
+      break;
+    }
+    case 'clean': {
+      if (!(await confirmBox('Clean temporary files?', 'Empties your Temp folder, crash dumps and Windows error reports (files older than a day). Files in use are skipped.', 'Clean', false))) break;
+      await busy(a, async () => report(await wt.clean())); break;
+    }
+    case 'kill': if (await confirmBox(`End ${d.n}?`, `Process ${d.pid} will be closed. Unsaved work in it will be lost.`, 'End process')) report(await wt.kill(+d.pid)); break;
+    case 'killApp': {
+      if (!(await confirmBox(`End ${d.n}?`, 'All of its processes will be closed. Unsaved work will be lost.', 'End app'))) break;
+      const pids = d.pids.split(',').map(Number); let ok = 0; for (const p of pids) { const r = await wt.kill(p); if (r.ok) ok++; }
+      toast(`Ended ${ok} of ${pids.length} process(es) of ${d.n}.`, ok ? 'ok' : 'err'); break;
+    }
+    case 'disableAuto': {
+      if (!(await confirmBox(`Stop ${d.n} starting with Windows?`, 'Watchtower keeps a backup, so you can undo this from More › Quarantine.', 'Disable'))) break;
+      const r = report(await busy(a, () => wt.disableAuto(d.id)));
+      if (r && r.ok) { const row = a.closest('tr'); if (row) { row.style.opacity = '.4'; a.remove(); } }
+      break;
+    }
+    case 'restore': report(await wt.restore(d.id)); S.q = null; softRender(); break;
+    case 'deleteQ': if (await confirmBox(`Delete ${d.n} permanently?`, 'This can\'t be undone.', 'Delete')) { report(await wt.deleteQ(d.id)); S.q = null; softRender(); } break;
+    case 'undo': report(await wt.undo(d.id)); S.q = null; softRender(); break;
+    case 'uninstall': if (await confirmBox(isMac() ? `Move ${d.n} to the Trash?` : `Uninstall ${d.n}?`, isMac() ? 'You can put it back from the Trash until you empty it.' : 'Its own uninstaller will open.', isMac() ? 'Move to Trash' : 'Uninstall', false)) report(await wt.uninstall(d.n)); break;
+    default: break;
+  }
+});
+let inTimer = null;
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset && e.target.dataset.in; if (!k) return;
+  S.f[k] = e.target.value; clearTimeout(inTimer);
+  inTimer = setTimeout(() => { const pos = e.target.selectionStart; softRender(); const el = $(`[data-in="${k}"]`); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }, 160);
+});
+wt.onMax((m) => document.body.classList.toggle('max', m));
+window.addEventListener('resize', () => { moveInk(); drawCharts(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'F5') { e.preventDefault(); startScan(); } });
+
+function applySettings() {
+  document.body.classList.toggle('mac', isMac());
+  document.body.classList.toggle('shot', !!S.info.demo);
+  document.body.classList.toggle('noglow', !S.settings.glow);
+  document.body.classList.toggle('calm', !!S.settings.reduceMotion);
+  wt.perf(!!S.settings.liveOnStart);
+}
+
+// ------------------------------------------------------------------------------------------------ boot
+(async () => {
+  [S.info, S.settings, S.res] = await Promise.all([wt.info(), wt.settings(), wt.last()]);
+  applySettings();
+  render(); animateRings();
+  const mo = new MutationObserver(() => animateRings()); mo.observe($('#main'), { childList: true });
+  if (S.settings.seenVersion !== S.info.version) { S.settings = await wt.setSettings({ seenVersion: S.info.version }); if (S.res) toast(`Watchtower ${S.info.version} is installed. See More › What's new.`, 'info'); }
+  if (S.settings.scanOnStart) startScan();
+})();

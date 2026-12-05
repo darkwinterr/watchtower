@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Watchtower Setup</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{-webkit-app-region:drag;user-select:none;overflow:hidden;background:rgba(10,12,16,.55)}
+  .wc{position:fixed;top:0;right:0;height:40px;z-index:5}
+  .wc button{width:44px}
+  .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 46px;text-align:center;transition:opacity .35s var(--ease),transform .45s var(--ease)}
+  .stage.hide{opacity:0;transform:translateY(14px) scale(.985);pointer-events:none}
+  .orb{position:relative;width:112px;height:112px;margin-bottom:18px;display:grid;place-items:center}
+  .orb::before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(circle,rgba(190,215,255,.28),transparent 65%);animation:breathe 4s ease-in-out infinite}
+  .orb::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.16),rgba(255,255,255,.03) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 20px 50px rgba(0,0,0,.25)}
+  .orb img{position:relative;z-index:1;width:84px;height:84px;border-radius:22.4%;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 24px rgba(200,220,255,.25)}
+  .orb::after{display:none}
+  @keyframes breathe{50%{transform:scale(1.12);opacity:.65}}
+  h1{font-size:28px;margin:0 0 6px;letter-spacing:-.6px;font-weight:650}
+  .lead{color:var(--dim);margin:0 0 22px;max-width:460px}
+  .opts{width:100%;max-width:470px;text-align:left;-webkit-app-region:no-drag}
+  .opts .set{padding:11px 16px;border-top:1px solid var(--line)}
+  .opts .set:first-child{border-top:0}
+  .where{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:14px}
+  .row{display:flex;gap:10px;justify-content:center;margin-top:22px;-webkit-app-region:no-drag}
+  .row .btn{padding:9px 22px;font-size:14px}
+  .ring2{position:relative;width:150px;height:150px;margin-bottom:20px}
+  .ring2 svg{transform:rotate(-90deg)}
+  .ring2 .arc{transition:stroke-dashoffset .5s var(--ease);filter:drop-shadow(0 0 8px rgba(255,255,255,.7))}
+  .ring2 b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:650;letter-spacing:-1px}
+  .steps{display:flex;gap:18px;justify-content:center;margin-top:18px;color:var(--faint);font-size:12px}
+  .steps span{display:flex;align-items:center;gap:6px;transition:color .3s}
+  .steps span::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.18);transition:background .3s,box-shadow .3s}
+  .steps span.on{color:var(--text)}.steps span.on::before{background:#fff;box-shadow:0 0 10px #fff}
+  .steps span.ok{color:var(--dim)}.steps span.ok::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .check{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;margin-bottom:18px;background:rgba(95,224,166,.12);border:1px solid rgba(95,224,166,.35);box-shadow:0 0 50px rgba(95,224,166,.3);animation:popin .6s var(--ease)}
+  .check svg{width:46px;height:46px;stroke:var(--ok);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .6s .25s var(--ease) forwards}
+  .err{color:#ffb3b3}
+  @keyframes popin{from{transform:scale(.6);opacity:0}} @keyframes draw{to{stroke-dashoffset:0}}
+  .ver{position:fixed;left:16px;bottom:12px;font-size:11px;color:var(--faint)}
+</style>
+</head>
+<body>
+<div class="wc"><button data-win="min" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></svg></button><button data-win="close" class="x" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></button></div>
+
+<section class="stage" id="s-welcome">
+  <div class="orb"><img src="icon.png" alt=""></div>
+  <h1 id="w-title">Install Watchtower</h1>
+  <p class="lead" id="w-lead">Finds spyware, hidden startup tricks and whatever is slowing your PC down, and shows you exactly how to fix it.</p>
+  <div class="card opts" id="w-opts"></div>
+  <div class="where" id="w-where"></div>
+  <div class="row"><button class="btn primary" id="go">Install</button><button class="btn" data-win="close">Cancel</button></div>
+</section>
+
+<section class="stage hide" id="s-work">
+  <div class="ring2"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle class="arc" id="arc" cx="75" cy="75" r="64" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="402"/></svg><b id="pct">0%</b></div>
+  <h1 id="work-title">Installing</h1>
+  <p class="lead" id="msg" style="margin:0">Getting ready</p>
+  <div class="steps" id="steps"></div>
+</section>
+
+<section class="stage hide" id="s-done">
+  <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h1 id="d-title">Watchtower is ready</h1>
+  <p class="lead" id="d-lead">Open it and run your first scan. It takes about two minutes and doesn't change anything.</p>
+  <div class="row" id="d-row"></div>
+</section>
+
+<div class="ver" id="ver"></div>
+<script src="installer.js"></script>
+</body>
+</html>

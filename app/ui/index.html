@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Watchtower</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img class="logo" src="icon.png" alt="">Watchtower</div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="grow"></div>
+  <button class="btn sm scanbtn" id="topScan"></button>
+  <div class="wc">
+    <button data-win="min" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></svg></button>
+    <button data-win="max" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></button>
+    <button data-win="close" class="x" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></button>
+  </div>
+  <div class="topprog" id="topProg"></div>
+</header>
+<main id="main"></main>
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

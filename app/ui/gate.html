@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Watchtower</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{display:flex;align-items:center;justify-content:center;-webkit-app-region:drag}
+  .box{width:min(560px,90vw);text-align:center;padding:38px 40px 30px;-webkit-app-region:no-drag}
+  .box .logo{width:70px;height:70px;filter:drop-shadow(0 0 22px rgba(190,215,255,.45));animation:float 5s ease-in-out infinite}
+  .box h1{font-size:22px;margin:16px 0 8px}.box p{color:var(--dim);margin:0 0 22px}
+  .box .row{display:flex;gap:8px;justify-content:center}
+  .wc{position:fixed;top:0;right:0;height:40px}
+</style>
+</head>
+<body>
+<div class="wc"><button data-win="close" class="x" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></button></div>
+<div class="card box">
+  <img class="logo" src="icon.png" alt="">
+  <h1 id="h"></h1>
+  <p id="p"></p>
+  <div class="row" id="row"></div>
+</div>
+<script src="gate.js"></script>
+</body>
+</html>

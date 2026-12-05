@@ -1,0 +1,44 @@
+﻿# Builds dist\Watchtower (portable app folder) and dist\Watchtower-Setup.exe.
+# Needs: the Electron 45 zip in %LOCALAPPDATA%\electron\Cache (or build\electron already extracted) and the built-in .NET 4 csc.exe.
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$build = Join-Path $root 'build'
+$dist = Join-Path $root 'dist'
+$app = Join-Path $dist 'Watchtower'
+$csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+New-Item -ItemType Directory -Force $build, $dist | Out-Null
+
+# 1. Electron runtime
+$el = Join-Path $build 'electron'
+if (-not (Test-Path "$el\electron.exe")) {
+    $zip = Get-ChildItem "$env:LOCALAPPDATA\electron\Cache" -Recurse -Filter 'electron-v45.*-win32-x64.zip' | Sort-Object Name -Descending | Select-Object -First 1
+    if (-not $zip) { throw 'Electron 45 zip not found in the cache.' }
+    Expand-Archive -Force $zip.FullName $el
+}
+Write-Host "Electron $(Get-Content "$el\version")"
+
+# 2. App folder: renamed electron.exe, app in resources\app, no default_app.asar
+if (Test-Path $app) { Remove-Item -Recurse -Force $app }
+Copy-Item -Recurse $el $app
+Rename-Item "$app\electron.exe" 'Watchtower.exe'
+Remove-Item -Force "$app\resources\default_app.asar" -ErrorAction SilentlyContinue
+Copy-Item -Recurse (Join-Path $root 'app') "$app\resources\app"
+Copy-Item (Join-Path $root 'app\icon.ico') "$app\Watchtower.ico"
+
+# 3. Icon + requireAdministrator manifest (rsrc.exe does what rcedit does)
+& $csc -nologo -optimize "-out:$build\rsrc.exe" (Join-Path $root 'setup\rsrc.cs')
+if ($LASTEXITCODE) { throw 'rsrc build failed' }
+& "$build\rsrc.exe" "$app\Watchtower.exe" (Join-Path $root 'app\icon.ico') --admin
+if ($LASTEXITCODE) { throw 'rsrc failed' }
+
+# 4. Setup.exe with the app embedded
+$payload = Join-Path $build 'payload.zip'
+Remove-Item -Force $payload -ErrorAction SilentlyContinue
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($app, $payload, [IO.Compression.CompressionLevel]::Optimal, $false)
+$setupExe = Join-Path $dist 'Watchtower-Setup.exe'
+& $csc -nologo -optimize -target:winexe "-out:$setupExe" "-win32icon:$(Join-Path $root 'app\icon.ico')" "-win32manifest:$(Join-Path $root 'setup\setup.manifest')" `
+    "-resource:$payload,payload.zip" -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:Microsoft.CSharp.dll -r:System.Management.dll `
+    (Join-Path $root 'setup\Setup.cs')
+if ($LASTEXITCODE) { throw 'Setup build failed' }
+'{0}  {1:N1} MB' -f $setupExe, ((Get-Item $setupExe).Length / 1MB)

@@ -1,0 +1,9 @@
+node_modules/
+build/
+dist/
+*.log
+.DS_Store
+# never commit real scan data
+last-scan.json
+last-raw.json
+sample-*.txt

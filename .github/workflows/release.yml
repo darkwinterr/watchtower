@@ -1,0 +1,54 @@
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Smoke test (real scan)
+        run: node scripts/smoke.js
+      - name: Build Watchtower-Setup.exe
+        shell: pwsh
+        run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/Watchtower-Setup.exe, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Smoke test (real scan)
+        run: node scripts/smoke.js
+      - name: Build Watchtower-mac.dmg
+        run: bash scripts/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/Watchtower-mac.dmg, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Watchtower ${TAG#v}" --notes "See the README for install steps."
+          gh release upload "$TAG" out/Watchtower-Setup.exe out/Watchtower-mac.dmg -R "$GITHUB_REPOSITORY" --clobber
