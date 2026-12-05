@@ -163,7 +163,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
   <div class="gallery" style="margin-top:18px"><figure class="glass"><img src="img/setup-welcome.png" alt=""><figcaption>The installer</figcaption></figure><figure class="glass"><img src="img/setup-work.png" alt=""><figcaption>Installing</figcaption></figure><figure class="glass"><img src="img/setup-done.png" alt=""><figcaption>Ready</figcaption></figure></div>
   </div>
   <div class="pane" id="p-mac"><div class="steps">
-    <div class="glass step"><div><h3>Open Watchtower-mac.dmg</h3><p>Drag <b>Watchtower</b> into the <b>Applications</b> folder.</p></div></div>
+    <div class="glass step"><div><h3>Open Watchtower-mac.dmg</h3><p>Drag <b>Watchtower</b> into the <b>Applications</b> folder. Keep it there: that is how it updates itself.</p></div></div>
     <div class="glass step"><div><h3>Allow it the first time</h3><p><b>macOS 15 and newer:</b> open it once and click Done, then go to System Settings › Privacy &amp; Security and click <b>Open Anyway</b>.<br><b>macOS 12 to 14:</b> right-click Watchtower in Applications, choose <b>Open</b>, then click <b>Open</b>.</p></div></div>
     <div class="glass step"><div><h3>If it says the app is "damaged"</h3><p>Run <code>xattr -cr /Applications/Watchtower.app</code> in Terminal once, then open it again.</p></div></div>
   </div></div>
@@ -186,7 +186,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
         <div><span class="dot" style="background:#8fb8ff"></span><span><b>Low / Info</b>: usually harmless, shown so nothing is hidden from you.</span></div>
       </div></div></div>
     <div class="glass step"><div><h3>Turn on scheduled scans</h3><p>In <b>Settings</b>, set <b>Scheduled scans</b> to daily or weekly and pick a time. Watchtower scans in the background, even when it's closed, and only alerts you if something new turns up. This needs the installed version, not the portable zip.</p></div></div>
-    <div class="glass step"><div><h3>Keep Watchtower up to date</h3><p>When a new version is out, a banner offers to install it. Click it and Watchtower closes, updates itself and opens again on its own in about half a minute. <b>Settings › Check for updates</b> looks right away, and <b>What's new</b> (under More) lists every change.</p></div></div>
+    <div class="glass step"><div><h3>Keep Watchtower up to date</h3><p>New versions download in the background as soon as they are out. Click <b>Restart to update</b> on the banner and Watchtower updates and reopens in a few seconds, or just close it and the update installs by itself (turn this off in <b>Settings › Install updates automatically</b>). On a Mac this works when Watchtower is in your Applications folder. <b>Settings › Check for updates</b> looks right away, and <b>What's new</b> (under More) lists every change.</p></div></div>
   </div></div>
 
   <div class="pane" id="t-threats"><div class="steps">

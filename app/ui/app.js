@@ -422,9 +422,10 @@ function banners() {
   let h = '';
   const u = S.update;
   if (u && u.available) {
-    const how = S.info.portable ? 'Opens the download page for the new portable zip.' : isMac() ? 'Downloads the new version and opens it so you can drag it into Applications.' : 'Downloads and installs it, then reopens Watchtower. Takes about a minute.';
+    const how = S.info.portable ? 'Opens the download page for the new portable zip.' : isMac() && u.auto === false ? 'Move Watchtower into your Applications folder and updates will install by themselves.'
+      : u.ready ? 'It\'s downloaded. Restarting installs it in a few seconds' + (S.settings && S.settings.autoUpdate ? ', or it installs by itself next time you close Watchtower.' : '.') : S.upPct != null ? 'Downloading in the background. You can keep using Watchtower.' : 'Installs in a few seconds and reopens Watchtower.';
     h += `<div class="card banner"><div class="bi">${ico('star')}</div><div class="grow"><b>Watchtower ${esc(u.version)} is available</b><span>You have ${esc(S.info.version)}. ${how}</span></div>
-      <div class="acts"><a class="btn" href="${esc(u.page)}" target="_blank">What changed</a><button class="btn primary" data-act="updateNow">${S.upPct != null ? `Downloading ${S.upPct}%` : 'Update now'}</button></div></div>`;
+      <div class="acts"><a class="btn" href="${esc(u.page)}" target="_blank">What changed</a><button class="btn primary" data-act="updateNow">${u.ready ? 'Restart to update' : S.upPct != null ? `Downloading ${S.upPct}%` : 'Update now'}</button></div></div>`;
   }
   for (const t of S.trials || []) {
     h += t.restarted
@@ -1005,6 +1006,7 @@ PAGES.settings = () => {
     <div class="set"><div class="grow"><b>Scheduled scans</b><span>${canS ? `Scans in the background, even when Watchtower is closed, and alerts you only if something new turns up.${st.lastAutoScan ? ` Last one: ${esc(ago(st.lastAutoScan))}.` : ''}` : S.info.portable ? 'Only in the installed version. The portable copy never sets anything up on the computer.' : 'Not available in this build.'}</span></div>
       ${seg('sched', st.autoScan, [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly']], !canS)}<input type="time" class="input timein" data-schedtime value="${esc(st.autoScanTime)}"${!canS || st.autoScan === 'off' ? ' disabled' : ''}></div>
     <div class="set"><div class="grow"><b>Check for updates</b><span>When Watchtower opens, ask GitHub whether a newer version is out. Nothing about your ${PCNAME()} is sent.</span></div><button class="btn sm" data-act="checkUpdate">Check now</button><div class="sw ${st.checkUpdates ? 'on' : ''}" data-set="checkUpdates"></div></div>
+    <div class="set"><div class="grow"><b>Install updates automatically</b><span>Downloads new versions in the background and installs them when you close Watchtower, so it's always up to date. ${isMac() ? 'Watchtower needs to be in your Applications folder.' : ''}</span></div><div class="sw ${st.autoUpdate ? 'on' : ''}" data-set="autoUpdate"></div></div>
     <div class="set"><div class="grow"><b>Tour</b><span>A one-minute walk through what each part of Watchtower does.</span></div><button class="btn sm" data-act="tour">Show the tour</button></div>
     <div class="set"><div class="grow"><b>Theme</b><span>Dark, light, or follow ${isMac() ? 'macOS' : 'Windows'}.</span></div>${seg('theme', st.theme, [['dark', 'Dark'], ['light', 'Light'], ['system', 'System']])}</div></div>
   <div class="card pad s6"><h2>Scanning</h2>
@@ -1092,8 +1094,8 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'updateNow': {
-      if (S.upPct != null) break;
-      S.upPct = 0; softRender();
+      if (S.upPct != null && !(S.update && S.update.ready)) break;
+      if (!(S.update && S.update.ready)) { S.upPct = 0; softRender(); } else a.textContent = 'Restarting…';
       const r = report(await wt.installUpdate());
       S.upPct = null; if (!r || !r.ok || isMac() || S.info.portable) softRender();
       break;
@@ -1159,8 +1161,8 @@ async function setSchedule(freq, time) {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-abadd]')) { const btn = e.target.parentElement.querySelector('[data-act=abAdd]'); if (btn) btn.click(); } });
 document.addEventListener('change', (e) => { if (e.target.matches('[data-schedtime]') && e.target.value) setSchedule(S.settings.autoScan, e.target.value); });
-wt.onUpdate((u) => { const first = !S.update; S.update = u; if (S.page === 'dashboard' && !S.scanning) softRender(); if (first) toast(`Watchtower ${u.version} is available. Update from the Dashboard.`, 'info'); });
-wt.onUpdateProgress((p) => { S.upPct = p; const b = $('[data-act=updateNow]'); if (b) b.textContent = p >= 100 ? 'Installing…' : `Downloading ${p}%`; });
+wt.onUpdate((u) => { const first = !S.update; S.update = u; if (u.ready) S.upPct = null; if (S.page === 'dashboard' && !S.scanning) softRender(); if (first) toast(`Watchtower ${u.version} is available. Update from the Dashboard.`, 'info'); });
+wt.onUpdateProgress((p) => { if (S.update && S.update.ready) return; S.upPct = p; const b = $('[data-act=updateNow]'); if (b) b.textContent = p >= 100 ? 'Almost ready…' : `Downloading ${p}%`; });
 // A scheduled scan fired while Watchtower was open: run it here instead.
 wt.onAutoScan(() => { if (!S.scanning) startScan(); });
 const lightQ = matchMedia('(prefers-color-scheme: light)');

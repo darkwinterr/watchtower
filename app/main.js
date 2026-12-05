@@ -57,7 +57,7 @@ function gate() {
 const SFILE = path.join(engine.DATA, 'settings.json');
 const DEFAULTS = {
   deep: true, autoDefender: true, scanOnStart: false, liveOnStart: true, reduceMotion: false, glow: true, notify: true, trusted: [], seenVersion: '',
-  theme: 'dark', checkUpdates: true, autoScan: 'off', autoScanTime: '12:00', lastAutoScan: '', tourDone: false,
+  theme: 'dark', checkUpdates: true, autoUpdate: true, autoScan: 'off', autoScanTime: '12:00', lastAutoScan: '', tourDone: false,
 };
 const THEMES = ['dark', 'light', 'system'];
 let settings = { ...DEFAULTS };
@@ -164,24 +164,54 @@ handle('wt:schedule', async (freq, time) => {
 
 // updates
 let updateInfo = null;
-async function checkUpdate() { updateInfo = await update.check(VERSION); if (updateInfo.available) send('wt:update', updateInfo); return updateInfo; }
+async function checkUpdate() {
+  const u = await update.check(VERSION);
+  updateInfo = { ...u, ready: !!(updateFile && updateInfo && updateInfo.version === u.version), auto: canSelfUpdate() };
+  if (updateInfo.available) { send('wt:update', updateInfo); if (settings.autoUpdate) prepareUpdate(); }
+  return updateInfo;
+}
+// The update downloads quietly as soon as it's found, so installing it later takes seconds.
+let updateFile = null; let downloading = null; let installing = false;
+const canSelfUpdate = () => !PORTABLE && !DEV && (WIN || !!update.macBundle());
+function prepareUpdate() {
+  const u = updateInfo;
+  if (!u || !u.available || !u.url || !canSelfUpdate()) return Promise.resolve(null);
+  if (updateFile) return Promise.resolve(updateFile);
+  if (!downloading) {
+    downloading = update.download(u, (pct) => send('wt:updateProgress', pct))
+      .then((file) => { updateFile = file; updateInfo = { ...updateInfo, ready: true }; send('wt:update', updateInfo); return file; })
+      .catch(() => null).finally(() => { downloading = null; });
+  }
+  return downloading;
+}
+// Starts the installer. relaunch: open Watchtower again afterwards.
+function installNow(file, relaunch) {
+  if (installing) return true;
+  if (MAC) { installing = update.macInstall(file, relaunch); return installing; }
+  // Setup.exe /quiet replaces the installed copy and /relaunch opens it again afterwards.
+  // cwd: never the install folder, or Setup can't replace it (Windows won't delete a folder a program stands in).
+  const p = spawn(file, relaunch ? ['/quiet', '/relaunch'] : ['/quiet'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(file) });
+  p.on('error', () => {}); p.unref(); installing = true; return true;
+}
+// Closing Watchtower with an update downloaded installs it, so the next start is already the new version.
+app.on('before-quit', () => { if (MODE === 'app' && !BG && updateFile && settings.autoUpdate && !installing) { try { installNow(updateFile, false); } catch { /* next time */ } } });
+setInterval(() => { if (MODE === 'app' && !BG && settings.checkUpdates && !gateInfo && !DEV) checkUpdate().catch(() => {}); }, 6 * 3600e3).unref();
 handle('wt:updateInfo', () => updateInfo);
 handle('wt:checkUpdate', async () => { const u = await checkUpdate(); return { ok: true, ...u, msg: u.available ? `Watchtower ${u.version} is available.` : `You have the newest version (${VERSION}).` }; });
 handle('wt:installUpdate', async () => {
   const u = updateInfo && updateInfo.available ? updateInfo : await checkUpdate();
   if (!u.available) return { ok: false, msg: 'You already have the newest version.' };
   if (PORTABLE || !u.url) { shell.openExternal(u.page); return { ok: true, msg: 'Opened the download page. Replace this folder with the new portable zip.' }; }
-  const file = await update.download(u, (pct) => send('wt:updateProgress', pct));
-  if (MAC) { await shell.openPath(file); return { ok: true, msg: 'The new version is open in Finder. Drag Watchtower into Applications and choose Replace, then open it again.' }; }
-  try {
-    // Setup.exe /quiet replaces the installed copy and /relaunch opens it again afterwards.
-    // cwd: never the install folder, or Setup can't replace it (Windows won't delete a folder a program stands in).
-    const p = spawn(file, ['/quiet', '/relaunch'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(file) });
-    await new Promise((res, rej) => { p.once('spawn', res); p.once('error', rej); });
-    p.unref();
-  } catch { shell.openPath(file); return { ok: true, msg: 'Opened the new installer. Click Update to finish.' }; }
-  setTimeout(() => app.quit(), 400);
-  return { ok: true, msg: 'Installing the update. Watchtower will reopen in a moment.' };
+  if (!canSelfUpdate()) {   // opened from the disk image, or the portable copy: hand over the file instead
+    const file = await update.download(u, (pct) => send('wt:updateProgress', pct));
+    await shell.openPath(file); return { ok: true, msg: MAC ? 'Move Watchtower into Applications first, then updates install by themselves. For now, drag the new version into Applications.' : 'Opened the new installer.' };
+  }
+  const file = updateFile || (await prepareUpdate());
+  if (!file) return { ok: false, msg: 'The download failed. Check your internet connection and try again.' };
+  try { if (!installNow(file, true)) throw new Error('no'); } catch { shell.openPath(file); return { ok: true, msg: MAC ? 'Opened the new version. Drag it into Applications and choose Replace.' : 'Opened the new installer. Click Update to finish.' }; }
+  updateFile = null;   // handled: don't run it again on quit
+  setTimeout(() => app.quit(), 300);
+  return { ok: true, msg: 'Updating. Watchtower reopens in a few seconds.' };
 });
 
 // ad blocker (app/adblock): a DNS filter for the whole computer, run in the background by the system
