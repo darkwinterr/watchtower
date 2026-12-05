@@ -829,6 +829,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li>3.4.3: the Ad blocker page no longer blinks every few seconds while its live list updates.</li>
     <li>3.4.4: every finding now says whether it could be a false alarm, what to check, and what to do. A one-minute tour shows what each part of Watchtower does (Settings › Tour replays it).</li>
     <li>3.4.5: the ad blocker rides out short internet drops: sites you visited in the last day keep loading from their last good answer until the connection is back.</li>
+    <li>3.4.6: the Installed page shows which apps have updates waiting and updates them for you, one at a time or all at once. The Ad blocker page now says clearly when the blocker is off or paused, and explains Strict vs Balanced.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
