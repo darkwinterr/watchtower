@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, Notification, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, Notification, Menu, dialog } = require('electron');
 const { execFileSync, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -12,9 +12,13 @@ const MODE = process.argv.includes('--installer') ? 'installer' : process.argv.i
 const QUIET = process.argv.includes('--quiet');
 const WINDIR = process.env.SystemRoot || 'C:\\Windows';
 const SYS32 = path.join(WINDIR, 'System32');
+// Portable copy (Watchtower-portable.zip): runs from any folder or USB stick, keeps its data beside it, installs nothing.
+const PORTABLE = WIN && !DEV && fs.existsSync(path.join(path.dirname(process.execPath), 'portable.txt'));
+if (PORTABLE && !process.env.WT_DATA) process.env.WT_DATA = path.join(path.dirname(process.execPath), 'Data');
 
 app.setAppUserModelId('Watchtower.App');
 if (DEV) app.setPath('userData', path.join(app.getPath('temp'), 'watchtower-dev'));
+else if (PORTABLE) app.setPath('userData', path.join(path.dirname(process.execPath), 'Data', 'electron'));
 if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 nativeTheme.themeSource = 'dark';
 
@@ -35,6 +39,7 @@ function installPath() {
 }
 function gate() {
   if (DEV || !WIN || MODE !== 'app') return null;
+  if (PORTABLE) return isAdmin() ? null : { kind: 'admin', msg: 'Watchtower needs administrator rights to read services, drivers, Defender settings and other users\' startup items, and to fix what it finds.' };
   const ip = installPath();
   const here = path.dirname(process.execPath);
   if (!ip || !fs.existsSync(path.join(ip, 'Watchtower.exe'))) return { kind: 'setup', msg: 'Watchtower needs to be installed before it can run. Open "Watchtower Setup.exe" and click Install.' };
@@ -117,13 +122,22 @@ ipcMain.on('wt:win', (_e, cmd) => {
   if (cmd === 'min') win.minimize(); else if (cmd === 'max') toggleMax(); else if (cmd === 'close') win.close();
 });
 const DEMO = DEV && process.env.WT_DEMO ? JSON.parse(fs.readFileSync(process.env.WT_DEMO, 'utf8')) : null;
-handle('wt:info', () => ({ version: VERSION, dev: DEV, demo: !!DEMO, admin: isAdmin(), electron: process.versions.electron, data: engine.DATA, platform: (DEV && process.env.WT_PLATFORM) || process.platform }));
+handle('wt:info', () => ({ version: VERSION, dev: DEV, portable: PORTABLE, demo: !!DEMO, admin: isAdmin(), electron: process.versions.electron, data: engine.DATA, platform: (DEV && process.env.WT_PLATFORM) || process.platform }));
 handle('wt:settings', () => settings);
 handle('wt:setSettings', (patch) => {
   for (const k of Object.keys(DEFAULTS)) if (k !== 'trusted' && patch && k in patch && typeof patch[k] === typeof DEFAULTS[k]) settings[k] = patch[k];
   saveSettings(); return settings;
 });
 handle('wt:last', () => DEMO || engine.getLast());
+handle('wt:report', async () => {
+  const res = DEMO || engine.getLast(); if (!res) return { ok: false, msg: 'Run a scan first.' };
+  const html = require('./engine/report').build(res, { version: VERSION });
+  const stamp = new Date().toISOString().slice(0, 10);
+  const r = await dialog.showSaveDialog(win, { title: 'Save a private report', defaultPath: path.join(app.getPath('desktop'), `Watchtower report ${stamp}.html`), filters: [{ name: 'Web page', extensions: ['html'] }] });
+  if (r.canceled || !r.filePath) return { ok: false, cancelled: true };
+  fs.writeFileSync(r.filePath, html, 'utf8'); shell.showItemInFolder(r.filePath);
+  return { ok: true, msg: 'Report saved. Personal details were removed; check it before you share it.' };
+});
 handle('wt:history', () => (DEMO ? DEMO.__history || [] : engine.getHistory()));
 handle('wt:scan', async (opts = {}) => {
   const deep = typeof opts.deep === 'boolean' ? opts.deep : settings.deep;

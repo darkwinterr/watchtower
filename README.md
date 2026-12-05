@@ -18,6 +18,7 @@ A free glass-style security and speed scanner for <b>Windows</b> and <b>macOS</b
 | Platform | Download | Notes |
 |---|---|---|
 | 🪟 **Windows 10 / 11** (64-bit) | [Watchtower-Setup.exe](https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-Setup.exe) | Installs to `C:\Program Files\Watchtower` |
+| 🧳 **Windows portable** (no install, for USB sticks) | [Watchtower-portable.zip](https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-portable.zip) | Unzip and run `Watchtower.exe` |
 | 🍎 **macOS 12 or newer** (Apple silicon and Intel) | [Watchtower-mac.dmg](https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-mac.dmg) | One universal app |
 | 🤖 **Android** | Coming soon | |
 | 📱 **iPhone** | Coming soon | |
@@ -33,7 +34,13 @@ All versions are on the [Releases](https://github.com/darkwinterr/watchtower/rel
 - **Exposed secrets.** It finds password lists, 2FA backup codes, wallet recovery phrases and private keys sitting in your Desktop, Documents or Downloads. It only looks at **file names** and never opens the files.
 - **Changes timeline.** Every scan is compared with the last one. **More › Changes** shows new startup items, extensions, accounts, certificates and apps. You get an alert when a browser extension quietly gains new access after an update, or when a new admin account or root certificate appears.
 
+- **Am I being watched?** One page checks every sign of stalkerware and remote spying: known spy apps, remote-control apps, remote access, other admins, camera and mic use, account stealers, traffic interception, and extensions that can read every site. It comes with safety tips for people in abusive situations.
+- **Share a private report.** Save an HTML report with your names, computer name, home folders, emails and IP addresses removed, so you can ask someone for help safely.
+- **Help a friend.** The portable version runs from a USB stick without installing anything.
+
 ![Changes](docs/img/changes.png)
+
+![Am I being watched?](docs/img/watched.png)
 
 ### Everything else
 
@@ -123,7 +130,13 @@ Click a finding to see **why** it was flagged and **where it lives**. Then use t
 - **Clean** empties temp files, crash dumps and error reports older than a day. Caches are left to their apps.
 - The **Startup** tab lists everything that launches when you sign in. Disabling things you do not need makes start-up faster.
 
-### 5. Other tabs
+### 5. Am I being watched?
+Open **More › Am I being watched?** for a single yes/no style check of everything that could be used to spy on you. Each line has a **Look** button that takes you to the details. If you think someone close to you is watching, read the **Safety first** tips before removing anything, because removing spyware can alert the person who installed it.
+
+### 6. Ask for help safely
+Click **Share a private report** on the Dashboard. It saves an HTML file with your personal details replaced by `<you>`, `MY-COMPUTER`, `<email>` and `<ip>`. Open it and check it before sending.
+
+### 7. Other tabs
 - **Apps:** every running app with its publisher, CPU, memory and connections. Click one to end it or show its file.
 - **Processes:** the raw process list, with signatures and command lines.
 - **Network:** who each app is talking to, listening ports, firewall rules and remote-access settings.
@@ -134,6 +147,9 @@ Click a finding to see **why** it was flagged and **where it lives**. Then use t
 - **More › Installed:** every installed program, with a quick uninstall (Move to Trash on Mac).
 
 ![Apps](docs/img/apps.png)
+
+### 🧳 Portable version (Windows)
+Download **Watchtower-portable.zip**, unzip it anywhere (a USB stick works), and run `Watchtower.exe`. Click **Yes** when Windows asks for admin rights. It installs nothing; scan results are kept in a `Data` folder next to it. Delete the folder to remove it.
 
 ### 📱 Phone
 Watchtower for **Android and iPhone is coming soon**. Until then, the **Phone** page has checklists that find almost all phone stalkerware.

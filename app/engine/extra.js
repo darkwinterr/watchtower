@@ -239,6 +239,18 @@ async function collect(onProgress = () => {}) {
 
 // ------------------------------------------------------------------------------------------------ 4. what changed
 const nameOf = (x) => (typeof x === 'string' ? x : x && (x.display || x.name || x.subject || x.id)) || '';
+// Which apps talk to the internet, and on which remote ports. Browsers and the system are left out (they talk to everything).
+const NOISY = /^(msedge|chrome|firefox|brave|opera|vivaldi|arc|safari|com\.apple\.webkit.*|svchost|system|lsass|services|searchhost|msedgewebview2|backgroundtaskhost|smartscreen|onedrive|teams|ms-teams|mdnsresponder|apsd|rapportd|nsurlsessiond|trustd|cloudd|identityservicesd|syncdefaultsd|akd|parsecd|chrome_crashpad_handler)(\.exe)?$/i;
+const PRIVATE = /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|fe80:|fc|fd|0\.0\.0\.0|::$)/i;
+function netSnap(list) {
+  const o = {};
+  for (const c of list || []) {
+    const app = (c.proc || '').trim(); if (!app || app === '?' || NOISY.test(app) || c.state !== 'Established' || !c.remote || PRIVATE.test(c.remote)) continue;
+    const k = app.toLowerCase(); (o[k] = o[k] || { name: app, ports: [] });
+    if (!o[k].ports.includes(c.rport)) o[k].ports.push(c.rport);
+  }
+  return o;
+}
 function snapshot(res) {
   if (!res) return null;
   const m = (list, key, val) => { const o = {}; for (const x of list || []) { const k = key(x); if (k) o[k] = val(x); } return o; };
@@ -249,6 +261,7 @@ function snapshot(res) {
     users: (res.users || []).map(nameOf).filter(Boolean).sort(),
     certs: m(res.certs, (c) => c.thumbprint || c.sha1 || c.subject || c.name, (c) => ({ name: c.subject || c.name || c.thumbprint })),
     installed: m(res.installed, (a) => a.name, (a) => ({ name: a.name, version: a.version || '' })),
+    net: netSnap(res.network),
   };
 }
 const RISKY_ACCESS = /<all_urls>|^\*:\/\/\*\/\*$|^https?:\/\/\*\/\*$|cookies|webRequest|debugger|nativeMessaging|clipboardRead|history|management|proxy|tabCapture|desktopCapture/;
@@ -277,8 +290,53 @@ function diff(prevRes, curRes) {
   for (const u of b.users) if (!a.users.includes(u)) changes.push({ type: 'added', area: 'User account', name: u });
   for (const u of a.users) if (!b.users.includes(u)) changes.push({ type: 'removed', area: 'User account', name: u });
   for (const k of Object.keys(b.certs)) if (!a.certs[k]) { changes.push({ type: 'added', area: 'Root certificate', name: b.certs[k].name }); findings.push({ cat: 'cert', key: 'newcert|' + k, sev: 'medium', title: 'New trusted root certificate since the last scan', summary: short(b.certs[k].name, 140), why: 'A new root certificate lets whoever owns it read your encrypted web traffic. Fine if you just installed a VPN, antivirus or work software; otherwise remove it.', location: { type: 'setting', path: MAC ? 'Keychain Access › System Roots' : 'certlm.msc › Trusted Root Certification Authorities' }, actions: ['openCerts'] }); }
+  if (a.net && b.net) for (const k of Object.keys(b.net)) {
+    const B = b.net[k]; const A = a.net[k];
+    if (!A) { changes.push({ type: 'added', area: 'Internet use', name: B.name, detail: `Started connecting to the internet (port${B.ports.length > 1 ? 's' : ''} ${B.ports.slice(0, 5).join(', ')})` }); continue; }
+    const odd = B.ports.filter((p) => !A.ports.includes(p) && ![80, 443, 53, 853].includes(p));
+    if (odd.length) changes.push({ type: 'changed', area: 'Internet use', name: B.name, detail: `New remote port${odd.length > 1 ? 's' : ''}: ${odd.slice(0, 5).join(', ')}` });
+  }
   objDiff('App', a.installed, b.installed, (x) => `${x.name}${x.version ? ' ' + x.version : ''}`);
   return { changes, findings: findings.map((f) => ({ ...f, id: hashId(f.cat + '|' + f.key), reasons: f.reasons || [] })) };
 }
 
-module.exports = { collect, diff, judgeCommand };
+// ------------------------------------------------------------------------------------------------ 5. "Am I being watched?"
+const RC = [['anydesk', 'AnyDesk'], ['teamviewer', 'TeamViewer'], ['rustdesk', 'RustDesk'], ['ultraviewer', 'UltraViewer'], ['splashtop', 'Splashtop'], ['logmein', 'LogMeIn'], ['screenconnect', 'ScreenConnect'], ['connectwise', 'ConnectWise'], ['parsec', 'Parsec'], ['chrome remote desktop', 'Chrome Remote Desktop'], ['remoting_host', 'Chrome Remote Desktop'], ['supremo', 'Supremo'], ['ammyy', 'Ammyy Admin'], ['radmin', 'Radmin'], ['dameware', 'DameWare'], ['tightvnc', 'TightVNC'], ['realvnc', 'RealVNC'], ['vncserver', 'VNC'], ['ultravnc', 'UltraVNC'], ['netsupport', 'NetSupport'], ['atera', 'Atera'], ['kaseya', 'Kaseya'], ['meshagent', 'MeshCentral'], ['zoho assist', 'Zoho Assist'], ['getscreen', 'Getscreen'], ['hoptodesk', 'HopToDesk'], ['action1', 'Action1']];
+function watchSummary(res) {
+  const F = (res.findings || []).filter((f) => !f.trusted);
+  const txt = (f) => `${f.title} ${f.summary || ''} ${(f.reasons || []).join(' ')}`;
+  const checks = [];
+  const push = (id, name, bad, warn, detail, items = [], page = 'threats') => checks.push({ id, name, level: bad ? 'bad' : warn ? 'warn' : 'ok', detail, items: items.slice(0, 8), page });
+  const spy = F.filter((f) => /spyware|stalkerware|keylog|spy app|monitoring software/i.test(txt(f)));
+  push('spy', 'Known spyware and stalkerware', spy.length, false, spy.length ? `${spy.length} item${spy.length > 1 ? 's' : ''} match known spying apps.` : 'No known spying apps found.', spy.map((f) => f.title));
+  const seen = new Map();
+  const look = (s, where) => { const l = String(s || '').toLowerCase(); for (const [k, n] of RC) if (l.includes(k) && !seen.has(n)) seen.set(n, where); };
+  for (const p of res.processes || []) look(`${p.name} ${p.path || ''}`, 'running now');
+  for (const a of res.autoruns || []) look(`${a.name} ${a.command || ''}`, 'starts automatically');
+  for (const a of res.installed || []) look(a.name, 'installed');
+  const rc = [...seen].map(([n, w]) => `${n} (${w})`);
+  const rcRunning = [...seen.values()].some((w) => w !== 'installed');
+  push('remote', 'Remote-control apps', false, rc.length, rc.length ? `Someone with the password could see and control this ${MAC ? 'Mac' : 'PC'} through ${rc.length > 1 ? 'these apps' : 'this app'}. Fine if you set ${rc.length > 1 ? 'them' : 'it'} up yourself.` : 'No remote-control apps found.', rc, 'apps');
+  if (rcRunning) checks[checks.length - 1].level = 'warn';
+  const r = res.remote || {}; const on = [];
+  if (r.rdp) on.push(MAC ? 'Screen Sharing' : 'Remote Desktop'); if (r.assistance) on.push(MAC ? 'Remote Management' : 'Remote Assistance');
+  for (const [k, v] of Object.entries(r.services || {})) if (v === 'Running' && !/TermService/.test(k)) on.push(k);
+  push('access', 'Remote access switched on', false, on.length, on.length ? `On: ${on.join(', ')}.` : 'Built-in remote access is off.', [], 'network');
+  const me = String((res.host && res.host.user) || '').split(/[\\/]/).pop().toLowerCase();
+  const others = (res.admins || []).map((a) => (typeof a === 'string' ? a : a.name)).filter((a) => a && a.split(/[\\/]/).pop().toLowerCase() !== me && !/^(administrator|root|_)/i.test(a.split(/[\\/]/).pop()));
+  push('admins', 'Other administrator accounts', false, others.length, others.length ? `These accounts have full control: ${others.join(', ')}.` : 'You are the only administrator.', [], 'threats');
+  const week = Date.now() - 7 * 864e5;
+  const cams = (res.privacy || []).filter((p) => p.start && new Date(p.start).getTime() > week);
+  const camApps = [...new Set(cams.map((p) => `${String(p.app).replace(/_[a-z0-9]{13}$/i, '')} (${(p.capName || p.cap || '').toLowerCase()})`))];
+  push('cam', 'Camera and microphone in the last 7 days', false, false, MAC ? 'macOS keeps this private. The coloured dot in the menu bar shows when they are on.' : camApps.length ? `Used by: ${camApps.slice(0, 6).join(', ')}. Check you recognise them.` : 'Nothing used them this week.', [], 'privacy');
+  const steal = F.filter((f) => f.cat === 'stealer' || f.cat === 'paste');
+  push('steal', 'Account stealers and pasted-command attacks', steal.length, false, steal.length ? `${steal.length} found. Change your passwords from another device.` : 'None found.', steal.map((f) => f.title));
+  const intercept = F.filter((f) => f.cat === 'cert' || f.cat === 'profile' || /proxy|dns server|hosts file|root certificate|configuration profile/i.test(f.title));
+  push('intercept', 'Something reading your web traffic', intercept.some((f) => /high|threat/.test(f.sev)), intercept.length, intercept.length ? 'A proxy, DNS change, profile or extra certificate could let someone see your browsing.' : 'No proxy, DNS hijack, profile or extra certificate found.', intercept.map((f) => f.title));
+  const allSites = (res.extensions || []).filter((e) => e.enabled !== false && [...(e.hosts || []), ...(e.perms || [])].some((p) => /<all_urls>|^\*:\/\/\*\/\*$|^https?:\/\/\*\/\*$/.test(p)));
+  push('ext', 'Browser extensions that can read every site', false, allSites.length > 0, allSites.length ? `${allSites.length} extension${allSites.length > 1 ? 's' : ''} can read and change every page you visit.` : 'None of your extensions can read every site.', allSites.map((e) => `${e.name} (${e.browser})`), 'threats');
+  const bad = checks.filter((c) => c.level === 'bad').length; const warn = checks.filter((c) => c.level === 'warn').length;
+  return { verdict: bad ? 'bad' : warn ? 'warn' : 'ok', checks };
+}
+
+module.exports = { collect, diff, judgeCommand, watchSummary };

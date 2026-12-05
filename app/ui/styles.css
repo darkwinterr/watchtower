@@ -277,3 +277,10 @@ body.shot{background:linear-gradient(rgba(10,12,18,.55),rgba(10,12,18,.62)),radi
 .chg.removed .chg-ic{background:rgba(255,190,85,.14);color:var(--medium)}
 .chg.changed .chg-ic{background:rgba(143,184,255,.16);color:var(--low)}
 .lnk{color:var(--text);text-decoration:none;border-bottom:1px dotted var(--faint)}.lnk:hover{border-bottom-color:var(--text)}
+
+/* ------------------------------------------------ am I being watched */
+.watch-hero.card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;gap:20px}
+.watch-ic{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(95,224,166,.12);border:1px solid rgba(95,224,166,.35);box-shadow:0 0 30px rgba(95,224,166,.25);color:var(--ok)}
+.watch-ic svg.i{width:26px;height:26px}
+.watch-hero.warn .watch-ic{background:rgba(255,190,85,.12);border-color:rgba(255,190,85,.35);box-shadow:0 0 30px rgba(255,190,85,.22);color:var(--medium)}
+.watch-hero.bad .watch-ic{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.4);box-shadow:0 0 30px rgba(255,107,107,.3);color:var(--high)}

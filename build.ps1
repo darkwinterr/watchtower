@@ -48,3 +48,14 @@ $setupExe = Join-Path $dist 'Watchtower-Setup.exe'
     (Join-Path $root 'setup\Setup.cs')
 if ($LASTEXITCODE) { throw 'Setup build failed' }
 '{0}  {1:N1} MB' -f $setupExe, ((Get-Item $setupExe).Length / 1MB)
+
+# 5. Portable zip: the same app plus portable.txt, so it runs from any folder or USB stick without installing.
+$portable = Join-Path $dist 'Watchtower-portable.zip'
+$pdir = Join-Path $build 'portable'
+if (Test-Path $pdir) { Remove-Item -Recurse -Force $pdir }
+New-Item -ItemType Directory -Force $pdir | Out-Null
+Copy-Item -Recurse $app (Join-Path $pdir 'Watchtower')
+Set-Content -Encoding utf8 (Join-Path $pdir 'Watchtower\portable.txt') "Portable copy of Watchtower. Scan results and quarantine are kept in the Data folder next to Watchtower.exe. Delete this whole folder to remove it."
+Remove-Item -Force $portable -ErrorAction SilentlyContinue
+[IO.Compression.ZipFile]::CreateFromDirectory($pdir, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
+'{0}  {1:N1} MB' -f $portable, ((Get-Item $portable).Length / 1MB)

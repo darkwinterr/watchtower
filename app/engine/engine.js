@@ -93,6 +93,7 @@ async function enrich(res, trusted, onProgress) {
   rescore(res, trusted);
   res.findings.sort((a, b) => SEVS[a.sev] - SEVS[b.sev] || a.title.localeCompare(b.title));
   res.changes = d.changes;
+  try { res.watch = extra.watchSummary(res); } catch { /* optional */ }
   if (prev && d.changes.length) {
     const h = readJson(HFILE, []); h.unshift({ time: new Date().toISOString(), since: prev.meta && prev.meta.time, changes: d.changes.slice(0, 300) });
     try { writeJson(HFILE, h.slice(0, 60)); } catch { /* read-only */ }
@@ -166,6 +167,7 @@ function reanalyze(trusted) {
   // Trust only changes flags and scores, so re-score the saved result (keeps the extra checks and timeline).
   if (!last) return last;
   rescore(last, trusted);
+  try { last.watch = extra.watchSummary(last); } catch { /* optional */ }
   try { writeJson(path.join(DATA, 'last-scan.json'), last); } catch { /* read-only */ }
   return last;
 }

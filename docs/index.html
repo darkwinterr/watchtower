@@ -87,7 +87,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
     <a class="btn primary" data-os="win" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-Setup.exe"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zm0 13l7.5 1v-7H3zm8.5 1.2L21 21v-8.5h-9.5zm0-15.4v7.2H21V3z"/></svg><span>Download for Windows<small>Windows 10 and 11 · 64-bit</small></span></a>
     <a class="btn" data-os="mac" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-mac.dmg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9C5.9 6.8 4 8 3 9.9c-2.1 3.6-.5 8.9 1.5 11.8 1 1.4 2.1 3 3.6 3 1.5-.1 2-.9 3.7-.9s2.2.9 3.7.9c1.5 0 2.5-1.5 3.4-2.9 1.1-1.6 1.5-3.2 1.6-3.3-.1 0-3.1-1.2-3.1-4.9zM13.8 4.9c.8-1 1.3-2.3 1.2-3.6-1.1 0-2.5.8-3.3 1.8-.7.8-1.4 2.2-1.2 3.5 1.3.1 2.5-.7 3.3-1.7z"/></svg><span>Download for Mac<small>macOS 12+ · Apple silicon and Intel</small></span></a>
   </div>
-  <div class="note">Version 3.1 · <a href="https://github.com/darkwinterr/watchtower/releases">all releases</a> · Android and iPhone coming soon</div>
+  <div class="note">Version 3.2 · <a href="https://github.com/darkwinterr/watchtower/releases">all releases</a> · Android and iPhone coming soon</div>
   <div class="glass shot reveal"><img src="img/dashboard.png" alt="Watchtower dashboard"></div>
 </header>
 
@@ -98,9 +98,11 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
     <div class="glass card"><span class="em">📋</span><h3>Pasted-command attacks</h3><p>Fake "verify you're human" pages make you paste a command into Win+R or Terminal. Watchtower checks your Run box and shell history for exactly that.</p></div>
     <div class="glass card"><span class="em">🎮</span><h3>Discord, Roblox and Steam stealers</h3><p>Finds a Discord client that was modified to steal your login, and scripts that send game and browser logins to a webhook.</p></div>
     <div class="glass card"><span class="em">🔑</span><h3>Exposed secrets</h3><p>Password lists, 2FA backup codes and wallet recovery phrases left on your Desktop. It checks file names only and never opens them.</p></div>
+    <div class="glass card"><span class="em">👁️</span><h3>Am I being watched?</h3><p>One page that checks every sign of stalkerware and remote spying, with safety tips for anyone in an abusive situation.</p></div>
+    <div class="glass card"><span class="em">📄</span><h3>Share a private report</h3><p>Save a report with your names, computer name, paths and IP addresses removed, and ask a friend or forum for help safely.</p></div>
     <div class="glass card"><span class="em">🕒</span><h3>What changed since last time</h3><p>A timeline of new startup items, extensions, accounts and certificates, with an alert when an extension quietly gains new access.</p></div>
   </div>
-  <div class="glass shot reveal" style="margin-top:22px"><img src="img/changes.png" alt="Changes timeline"></div>
+  <div class="gallery" style="margin-top:22px"><figure class="glass"><img src="img/watched.png" alt=""><figcaption>Am I being watched?</figcaption></figure><figure class="glass"><img src="img/changes.png" alt=""><figcaption>What changed between scans</figcaption></figure></div>
 </section>
 
 <section class="wrap reveal">
@@ -121,6 +123,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
   <p class="sub">Free and open source. Pick your device.</p>
   <div class="plat">
     <div class="glass card"><h3>🪟 Windows</h3><p class="note">Windows 10 and 11, 64-bit</p><a class="btn primary" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-Setup.exe">Watchtower-Setup.exe</a></div>
+    <div class="glass card"><h3>🧳 Windows portable</h3><p class="note">No install. Runs from a folder or USB stick, so you can check a friend's PC.</p><a class="btn" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-portable.zip">Watchtower-portable.zip</a></div>
     <div class="glass card"><h3>🍎 macOS</h3><p class="note">macOS 12 or newer, Apple silicon and Intel</p><a class="btn primary" href="https://github.com/darkwinterr/watchtower/releases/latest/download/Watchtower-mac.dmg">Watchtower-mac.dmg</a></div>
     <div class="glass card"><h3>🤖 Android <span class="soon">Coming soon</span></h3><p class="note">Stalkerware and risky-app checks for your phone.</p><span class="btn" style="opacity:.55;cursor:default">Coming soon</span></div>
     <div class="glass card"><h3>📱 iPhone <span class="soon">Coming soon</span></h3><p class="note">Profile, sharing and account checks for iOS.</p><span class="btn" style="opacity:.55;cursor:default">Coming soon</span></div>

@@ -48,7 +48,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye']];
-const MORE = [['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
+const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -351,7 +351,7 @@ PAGES.dashboard = () => {
   const top = sec.slice(0, 6);
   const cov = r.coverage || {};
   return head('Dashboard', `Last scan ${ago(r.meta && r.meta.time)} · ${r.meta && r.meta.deep ? 'deep' : 'quick'} · took ${(r.meta && r.meta.seconds) || r.collectSeconds || '?'}s${r.changes && r.changes.length ? ` · <a href="#" class="lnk" data-page="changes">${r.changes.length} change${r.changes.length === 1 ? '' : 's'} since the last scan</a>` : ''}`,
-    isMac() ? '' : `<button class="btn" data-act="mp" data-k="scan" data-t="quick">${ico('shield')} Defender quick scan</button>`) +
+    `<div class="acts" style="gap:8px"><button class="btn" data-act="report" title="Save a report with your names, paths and IP addresses removed">${ico('list')} Share a private report</button>${isMac() ? '' : `<button class="btn" data-act="mp" data-k="scan" data-t="quick">${ico('shield')} Defender quick scan</button>`}</div>`) +
   `<div class="grid row-eq">
     <div class="card pad s3 score">${ring(r.score, 'security')}<div class="verdict">${verdict}</div><div class="pills">${['threat', 'high', 'medium', 'low'].filter((s) => n(s)).map((s) => `<span class="tag ${s}">${n(s)} ${SEVNAME[s].toLowerCase()}</span>`).join('') || '<span class="tag ok">No issues</span>'}</div>
       <div class="foot"><button class="btn sm" data-page="threats">See details ${ico('chev')}</button></div></div>
@@ -554,6 +554,17 @@ const changeList = (list) => {
   const by = {}; for (const c of list) (by[c.area] = by[c.area] || []).push(c);
   return Object.entries(by).map(([area, items]) => `<div class="chg-area"><h3>${esc(area)} <span class="faint">${items.length}</span></h3>${items.slice(0, 40).map((c) => `<div class="chg ${c.type}"><span class="chg-ic">${CHG[c.type][0]}</span><div style="min-width:0"><div class="t">${esc(c.name)}</div>${c.detail ? `<div class="path">${esc(c.detail)}</div>` : ''}</div><span class="tag">${CHG[c.type][2]}</span></div>`).join('')}${items.length > 40 ? `<div class="faint" style="padding:6px 0">and ${items.length - 40} more</div>` : ''}</div>`).join('');
 };
+PAGES.watched = () => {
+  if (!S.res) return head('Am I being watched?', 'One check for the signs of stalkerware and remote spying.') + needScan('this check');
+  const w = S.res.watch;
+  if (!w) return head('Am I being watched?', '') + `<div class="card"><div class="empty"><div class="big">Scan again to see this</div>This check is new in this version.<div style="margin-top:14px"><button class="btn primary" data-act="scan">Scan now</button></div></div></div>`;
+  const V = { ok: ['No signs of spying found', 'Nothing Watchtower checks points to someone watching this ' + PCNAME() + '.'], warn: ['A few things to check', 'Nothing here proves you are being watched, but these could be used to watch you. Make sure you recognise each one.'], bad: ['Signs of spying found', 'Something on this ' + PCNAME() + ' can be used to watch you or steal your accounts. Read the safety tips below before you remove anything.'] }[w.verdict];
+  const dot = { ok: 'ok', warn: 'medium', bad: 'high' };
+  return head('Am I being watched?', 'One check for the signs of stalkerware and remote spying.') +
+  `<div class="grid"><div class="card s12 pad watch-hero ${w.verdict}"><div class="watch-ic">${ico(w.verdict === 'ok' ? 'check' : 'eye')}</div><div><h1 style="font-size:22px;margin:0 0 4px">${V[0]}</h1><p style="margin:0" class="sub">${V[1]}</p></div></div>
+  <div class="card s8"><div class="list">${w.checks.map((c) => `<div class="find"><div class="head" style="cursor:default">${sevDot(dot[c.level])}<div style="min-width:0;flex:1"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.detail)}</div>${c.items.length ? `<div class="path" style="margin-top:4px">${c.items.map(esc).join(' · ')}</div>` : ''}</div>${c.level !== 'ok' ? `<button class="btn sm" data-page="${c.page}">Look ${ico('chev')}</button>` : ''}</div></div>`).join('')}</div></div>
+  <div class="card pad s4 prose"><h2>${ico('shield')} Safety first</h2><p>If you think a partner, ex or family member is watching you, <b>removing the spyware can alert them</b>.</p><ul><li>Use a device they have never touched to change your passwords and to look for help.</li><li>Turn on two-factor login and sign out of all other sessions.</li><li>Domestic-abuse services can help you plan, for example <b>stopstalkerware.org</b> lists helplines in many countries.</li><li>If you are in danger, call your local emergency number.</li></ul><div class="acts" style="margin-top:10px"><button class="btn sm" data-page="phone">Check your phone too</button></div></div></div>`;
+};
 PAGES.changes = () => {
   if (!S.timeline) wt.history().then((h) => { S.timeline = Array.isArray(h) ? h : []; if (S.page === 'changes') softRender(); });
   const h = S.timeline || [];
@@ -581,7 +592,12 @@ PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming s
 PAGES.adblock = () => head('Ad-blocker', '') + `<div class="card soonbox">${LOGO}<h1 style="margin:0 0 6px">Coming soon</h1><p class="sub" style="max-width:520px;margin:0 auto">A system-wide blocker for ads, trackers and known malware sites, built into Watchtower. It isn't ready yet.</p></div>`;
 
 PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
-  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.1</h3><ul>
+  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.2</h3><ul>
+    <li><b>Am I being watched?</b> One page (More › Am I being watched?) that checks for spyware, remote-control apps, remote access, other admins, camera and mic use, account stealers, traffic interception and extensions that can read every site, with safety tips.</li>
+    <li><b>Share a private report.</b> Save an HTML report with your names, computer name, home folders, emails and IP addresses removed, to ask a friend or a forum for help.</li>
+    <li><b>Portable version.</b> Watchtower-portable.zip runs from a folder or USB stick without installing, so you can check a friend's PC.</li>
+    <li>The Changes timeline now also shows apps that start talking to the internet, or use a new unusual port.</li>
+  </ul><h3>Version 3.1</h3><ul>
     <li><b>Pasted-command check.</b> Finds the "paste this into Win+R / Terminal to verify you're human" attack in your Run box and shell history.</li>
     <li><b>Account-stealer check.</b> Spots a Discord client that was modified to steal your login, and scripts that send Discord, Roblox, Steam, browser or wallet logins to a webhook or Telegram bot.</li>
     <li><b>Exposed secrets.</b> Finds password lists, recovery phrases, backup codes and private keys left in Desktop, Documents and Downloads (by file name only).</li>
@@ -636,6 +652,7 @@ document.addEventListener('click', async (e) => {
     case 'f': if (f) await runFinding(d.a, f, a); break;
     case 'trust': if (f) { const r = await wt.trust(f.id, !f.trusted); if (r.ok) { S.res = r.result; softRender(); toast(f.trusted ? 'No longer trusted.' : 'Trusted. It won\'t count against your score.'); } break; }
     case 'scan': return startScan();
+    case 'report': { const r = await wt.report(); if (!r.cancelled) report(r); return; }
     case 'scanQuick': return startScan(false);
     case 'defAll': checkDefender(S.res.findings.filter((x) => !x.trusted && x.file && x.cat !== 'speed').map((x) => x.file), true); break;
     case 'defOne': checkDefender([d.p], true); break;
