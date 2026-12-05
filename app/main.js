@@ -1,6 +1,6 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, Notification, Menu, dialog } = require('electron');
-const { execFileSync, spawn } = require('child_process');
+const { execFileSync, execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -24,6 +24,7 @@ else if (PORTABLE) app.setPath('userData', path.join(path.dirname(process.execPa
 if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 const engine = require('./engine/engine');
 const updates = require('./engine/updates');
+const space = require('./engine/space');
 const bg = require('./background');
 const update = require('./update');
 const installer = WIN && MODE !== 'app' ? require('./installer') : null;
@@ -336,6 +337,22 @@ handle('wt:uninstall', async (name) => {
   }
   return engine.uninstall(str(name));
 });
+let measuring = null;
+handle('wt:space', () => {
+  if (DEMO) return DEMO.__space || { ok: false, msg: 'Not in demo mode.' };
+  if (!measuring) measuring = space.measure(engine.ps).finally(() => { measuring = null; });
+  return measuring;
+});
+handle('wt:trashItem', async (p) => {
+  p = str(p); if (!space.canTrash(p)) return { ok: false, msg: 'Watchtower only moves your own files and folders to the ' + (MAC ? 'Trash' : 'Recycle Bin') + '.' };
+  if (!fs.existsSync(p)) return { ok: false, msg: 'It\'s already gone.' };
+  await shell.trashItem(p); return { ok: true, msg: 'Moved to the ' + (MAC ? 'Trash' : 'Recycle Bin') + '. You can put it back from there until you empty it.' };
+});
+handle('wt:emptyTrash', () => new Promise((resolve) => {
+  const done = (err) => resolve(err ? { ok: false, msg: 'Couldn\'t empty the ' + (MAC ? 'Trash' : 'Recycle Bin') + '. Try from ' + (MAC ? 'Finder' : 'its icon on the desktop') + '.' } : { ok: true, msg: (MAC ? 'Trash' : 'Recycle Bin') + ' emptied.' });
+  if (MAC) execFile('/usr/bin/osascript', ['-e', 'tell application "Finder" to empty trash'], { timeout: 120000 }, done);
+  else execFile(engine.PS, ['-NoProfile', '-NonInteractive', '-Command', 'Clear-RecycleBin -Force -ErrorAction SilentlyContinue'], { windowsHide: true, timeout: 120000 }, () => done(null));
+}));
 let upgrading = false;
 handle('wt:outdated', () => (DEMO ? { ok: true, apps: DEMO.__outdated || [], at: Date.now() } : updates.outdated()));
 handle('wt:upgrade', async (id) => {

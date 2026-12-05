@@ -347,11 +347,11 @@ async function collect(opts = {}, onProgress = () => {}) {
   for (const [k, label] of HEAVY) { const hit = apps.find((a) => lc(a.name).includes(k)); if (hit && hit.memMB > 300) sp('info', 'heavy|' + label, `${label} is running in the background`, `Using ${Math.round(hit.memMB)} MB right now.`, 'Quit it from the menu bar when you don\'t need it.', { file: hit.path, location: { type: 'file', path: hit.path }, actions: ['reveal'] }); }
   const login = autoruns.filter((a) => a.kind.startsWith('Launch agent') && a.runAtLoad);
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} launch agents start when you log in`, 'Each one slows login and sits in memory.', 'Turn off the ones you don\'t need in Login Items & Extensions.', { actions: ['openLoginItems'] });
-  for (const d of sys.disks) if (d.sizeGB && d.freeGB / d.sizeGB < 0.1) sp(d.freeGB / d.sizeGB < 0.05 ? 'high' : 'medium', 'disk', `Only ${d.freeGB} GB free on ${d.drive}`, 'macOS slows down badly when the disk is nearly full.', 'Empty the Trash and use System Settings › General › Storage.', { actions: ['openStorage'] });
+  for (const d of sys.disks) if (d.sizeGB && d.freeGB / d.sizeGB < 0.1) sp(d.freeGB / d.sizeGB < 0.05 ? 'high' : 'medium', 'disk', `Only ${d.freeGB} GB free on ${d.drive}`, 'macOS slows down badly when the disk is nearly full.', 'See what\'s using space to find the biggest folders and files, then empty the Trash.', { actions: ['space', 'openStorage'] });
   if (sys.power.lowPower) sp(sys.power.onAC ? 'medium' : 'low', 'power', 'Low Power Mode is on', 'macOS is limiting performance to save energy.', 'Turn it off in System Settings › Battery.', { actions: ['openPower'] });
   if (sys.system.uptimeDays > 14) sp('low', 'uptime', `Your Mac hasn't restarted in ${Math.round(sys.system.uptimeDays)} days`, 'Updates wait for a restart, and memory leaks pile up.', 'Restart when it suits you.');
   const junkMB = jk.reduce((t, j) => t + j.mb, 0);
-  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of caches, logs and trash`, 'Mostly harmless, but it takes up disk space.', 'Use "Clean" below, and empty the Trash.');
+  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of caches, logs and trash`, 'Mostly harmless, but it takes up disk space.', 'Use "Clean safe items" below, or see what\'s using space.', { actions: ['space'] });
 
   // ---- finish
   const trusted = new Set(opts.trusted || []);

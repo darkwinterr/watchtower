@@ -478,5 +478,5 @@ async function fix(action, findingId) {
 
 module.exports = {
   MAC, PS, DATA, scan, getHistory, cancelScan, reanalyze, getLast, findById, startPerf, stopPerf, defenderCheck, sha256, kill, quarantine, quarantineList, restore,
-  deleteQuarantined, disabledList, undoDisabled, disableAutorun, cleanJunk, regeditJump, uninstall, fix, act, mpCmdRun,
+  deleteQuarantined, disabledList, undoDisabled, disableAutorun, cleanJunk, regeditJump, uninstall, fix, act, mpCmdRun, ps,
 };

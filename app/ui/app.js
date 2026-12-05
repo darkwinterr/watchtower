@@ -48,7 +48,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye'], ['adblock', 'Ad blocker', 'block']];
-const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
+const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -170,8 +170,8 @@ const ACT = {
   resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
   disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
   openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
-  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'],
-  openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], space: ['See what\'s using space', 'folder'],
+  openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStorage: ['Open Storage settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
 };
 const CONFIRM = {
   quarantine: (f) => ['Quarantine this file?', `${f.file}\n\nThe file is moved into Watchtower's locked quarantine folder${f.pid ? ' and any running copy is ended' : ''}. You can restore it later from More › Quarantine.`, 'Quarantine'],
@@ -221,7 +221,28 @@ const CAT_ADVICE = {
 };
 // Kinds of finding where the kind itself says more than any word in the text.
 const CAT_FIRST = ['paste', 'stealer', 'secret', 'browser', 'extension', 'cert', 'account', 'defender', 'system', 'speed'];
+const SPEED_ADVICE = [
+  [/^disk/, "Yes. A nearly full disk slows everything down, and Windows and macOS need free space for updates and memory.", "Press \"See what's using space\" to find the biggest folders and files. Usually the quickest wins are emptying the Trash or Recycle Bin, clearing old Downloads, moving big videos to a USB drive or the cloud, and uninstalling big games or apps you no longer use."],
+  [/^junk/, "No. It's only space, and most of it refills as you use your apps.", "Press \"Clean safe items\" on the Speed page, or \"See what's using space\" to see exactly where it is."],
+  [/^ram$/, "Only a little. Lots of open apps and browser tabs fill memory, and that is normal.", "Close apps and tabs you aren't using. The Apps page shows which use the most memory."],
+  [/^ramsize/, "It's not a fault, the PC just has little memory for today's apps and browsers.", "Keep fewer apps and tabs open. If the PC lets you add RAM, going to 16 GB is the biggest speed upgrade."],
+  [/^commit/, "Yes. When virtual memory runs out, apps freeze or close without warning.", "Close some programs now. Then make sure the page file is set to \"Automatically manage\" in System › Advanced system settings › Performance › Advanced."],
+  [/^hdd/, "Yes, it's the main reason this PC feels slow. Hard drives are many times slower than SSDs.", "Moving Windows to an SSD is the single biggest speed upgrade. A repair shop can clone your drive so nothing is lost."],
+  [/^health/, "Yes. The disk itself is reporting a problem, and a failing disk can lose your files.", "Back up your important files today, to a USB drive or the cloud, then plan to replace the disk."],
+  [/^wear/, "Not yet. SSDs wear out slowly with use, and a worn one can slow down or fail.", "Keep backups and plan a replacement. It will usually keep working for a while."],
+  [/^temp/, "Not if it's brief, like during a big download or game update. If it stays hot, the disk slows itself down.", "Make sure the vents aren't blocked. If it stays hot, clean the dust out or add an SSD heatsink."],
+  [/^uptime|^reboot/, "Not a problem, just a reminder.", "Save your work and restart (not Shut down) when it suits you."],
+  [/^power/, "Only if you want full speed. Power saving is fine on battery.", "Press \"Open Power settings\" and choose Balanced or Best performance while plugged in."],
+  [/^throttle/, "Usually not: the CPU slows down on purpose when it's idle.", "If games or apps feel slow while it's busy, set Power mode to Best performance and check the fans aren't clogged with dust."],
+  [/^cpu\|/, "Usually not. Apps are busy for a while when they start, update or sync.", "If it stays high and you don't need the app right now, close it or press End process. If you don't recognise it, look at the Threats page too."],
+  [/^mem\|/, "Not really. Browsers and chat apps grow big over time, and it isn't harmful.", "Close tabs or windows you don't need, or restart the app to get the memory back."],
+  [/^heavy\|/, "No, it just uses some memory in the background.", "Quit it when you aren't using it, or stop it from starting by itself on the Startup page."],
+  [/^startupcount/, "Not a big one. Apps add themselves to startup over time, and each one makes startup a little slower.", "Turn off the ones you don't need right when the PC starts. They still work when you open them yourself."],
+  [/^proccount/, "Partly. Lots of background apps add up.", "Look through the Apps page and quit or uninstall what you don't use."],
+  [/^gpu\|/, "Not a problem, just an old driver.", "Get the latest driver from NVIDIA, AMD or Intel (or the PC maker\\'s website) for better game performance and fixes."],
+];
 function adviceFor(f) {
+  if (f.cat === 'speed') { const h = SPEED_ADVICE.find(([re]) => re.test(f.key || '')); if (h) { const m = (x) => (isMac() ? x.replace(/Windows and macOS need/g, 'macOS needs').replace(/ or Recycle Bin/g, '').replace(/The Apps page/g, 'The Apps page').replace(/Startup page/g, 'Startup page') : x.replace(/Trash or Recycle Bin/g, 'Recycle Bin').replace(/Windows and macOS need/g, 'Windows needs')); return { fine: m(h[1]), todo: m(h[2]), speed: true }; } }
   const text = [f.title, f.summary, ...(f.reasons || [])].join(' ');
   const hit = CAT_FIRST.includes(f.cat) ? null : ADVICE.find(([re]) => re.test(text));
   let [fine, todo] = hit ? hit.slice(1) : CAT_ADVICE[f.cat] || ['Sometimes. Watchtower shows everything unusual, not only viruses.', 'Read why it was flagged above. If you recognise it, press I trust this. If not, Check with Defender before removing anything.'];
@@ -233,10 +254,10 @@ function adviceFor(f) {
 }
 function adviceHtml(f) {
   const d = f.file && S.def.get(f.file.toLowerCase());
-  const { fine, todo } = adviceFor(f);
+  const { fine, todo, speed } = adviceFor(f);
   const clean = d && d.status === 'clean' ? '<p class="ok">Microsoft Defender checked this file and found nothing, which makes a false alarm more likely.</p>' : '';
   const bad = d && d.status === 'threat' ? '<p class="bad">Microsoft Defender says this file is a threat. It\'s not a false alarm: Quarantine it.</p>' : '';
-  return `<div class="advice"><div><b>${ico('check')}Could this be a false alarm?</b>${bad || `<p>${esc(fine)}</p>${clean}`}</div><div><b>${ico('shield')}What should I do?</b><p>${esc(bad ? 'Quarantine it, then run a Defender quick scan.' : todo)}</p></div></div>`;
+  return `<div class="advice"><div><b>${ico('check')}${speed ? 'Is this a problem?' : 'Could this be a false alarm?'}</b>${bad || `<p>${esc(fine)}</p>${clean}`}</div><div><b>${ico('shield')}What should I do?</b><p>${esc(bad ? 'Quarantine it, then run a Defender quick scan.' : todo)}</p></div></div>`;
 }
 function locText(l) {
   if (!l) return '';
@@ -266,7 +287,7 @@ function findingHtml(f, compact = false) {
       ${f.cat === 'speed' && f.sev === 'info' ? '' : adviceHtml(f)}
       ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
       <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : ACT[a][0]}</button>` : '')).join('')}
-        <button class="btn sm" data-act="trust">${f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
+        <button class="btn sm" data-act="trust">${f.cat === 'speed' ? (f.trusted ? 'Show this tip again' : `${ico('check')}Hide this tip`) : f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
     </div></div></div></div>`;
 }
 async function runFinding(a, f, btn) {
@@ -278,6 +299,7 @@ async function runFinding(a, f, btn) {
   if (a === 'vt') return busy(btn, async () => report(await wt.vt(f.file)));
   if (a === 'removeThreats') return busy(btn, async () => report(await wt.mp('remove')));
   if (a === 'updateSigs') return busy(btn, async () => report(await wt.mp('update')));
+  if (a === 'space') return go('space');
   if (a.startsWith('open')) return report(await wt.open(a), 'Opened.');
   const r = await busy(btn, () => wt.fix(a, f.id));
   report(r);
@@ -504,7 +526,7 @@ PAGES.speed = () => {
       <div class="kv" style="margin-top:6px">${(p.physical || []).map((d) => `<span>${esc(d.media)} · ${esc(d.bus)}</span><span>${esc(d.name)} · ${esc(d.health)}</span>`).join('')}
         <span>${isMac() ? 'Power mode' : 'Power plan'}</span><span>${esc(p.power.plan || '—')}</span>${isMac() ? (p.power.battery ? `<span>Battery</span><span>${p.power.charge}% · ${p.power.onAC ? 'charging' : 'on battery'}</span>` : '') : `<span>Game Mode</span><span>${p.tweaks.gameMode ? 'On' : 'Off'}</span><span>GPU scheduling</span><span>${p.tweaks.hags ? 'On' : 'Off'}</span>`}
         ${isMac() ? '' : `<span>Pending restart</span><span>${p.pendingReboot ? 'Yes' : 'No'}</span>`}<span>RAM in use at scan</span><span>${p.ramPct}%</span></div></div>
-      <div class="foot split">${isMac() ? '<button class="btn sm" data-act="open" data-w="openPower">Battery</button><button class="btn sm" data-act="open" data-w="openStorage">Storage</button>' : '<button class="btn sm" data-act="open" data-w="openPower">Power</button><button class="btn sm" data-act="open" data-w="openGaming">Game Mode</button><button class="btn sm" data-act="open" data-w="openGraphics">Graphics</button>'}</div></div></div>` : '');
+      <div class="foot split">${isMac() ? '<button class="btn sm" data-page="space">What&#39;s using space</button><button class="btn sm" data-act="open" data-w="openPower">Battery</button><button class="btn sm" data-act="open" data-w="openStorage">Storage</button>' : '<button class="btn sm" data-page="space">What&#39;s using space</button><button class="btn sm" data-act="open" data-w="openPower">Power</button><button class="btn sm" data-act="open" data-w="openGaming">Game Mode</button><button class="btn sm" data-act="open" data-w="openGraphics">Graphics</button>'}</div></div></div>` : '');
 };
 
 PAGES.apps = () => {
@@ -659,6 +681,81 @@ PAGES.installed = () => {
     <td><div class="rowacts">${a.location ? `<button class="btn sm" data-act="openDir" data-p="${esc(a.location)}">${ico('folder')}</button>` : ''}${a.uninstall || (isMac() && /\.app$/.test(a.location || '')) ? `<button class="btn sm danger" data-act="uninstall" data-n="${esc(a.name)}">${isMac() ? 'Move to Trash' : 'Uninstall'}</button>` : ''}</div></td></tr>`).join('')}
   </tbody></table></div></div>`;
 };
+
+// ------------------------------------------------------------------ What's using space
+const GB = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(b >= 10737418240 ? 0 : 1) + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB');
+const TRASHNAME = () => (isMac() ? 'Trash' : 'Recycle Bin');
+// Plain-words notes for folders people find and wonder about.
+const SPACE_HINTS = [
+  [/[\\/]AppData$/i, 'Settings and caches of your apps. Don\'t delete folders in here by hand: uninstall the app, or use Clean.'],
+  [/[\\/]AppData[\\/]Local[\\/]Temp$/i, 'Temporary files. "Clean safe items" on the Speed page empties the old ones.'],
+  [/[\\/]NVIDIA([\\/]DXCache|[\\/]GLCache)?$|[\\/]D3DSCache$|[\\/]AMD[\\/]DxCache$/i, 'Graphics shader cache. Safe to clear: games rebuild it, so the first load after may be slower.'],
+  [/[\\/]Packages$/i, 'Data of Microsoft Store apps. Remove the app itself to free this.'],
+  [/[\\/]Roblox$/i, 'Roblox, its recordings or its cache.'],
+  [/[\\/]Downloads$/i, 'Things you downloaded, like installers you no longer need. Often the easiest place to free space.'],
+  [/[\\/]Library$/i, 'Settings and caches of your apps. Don\'t delete folders in here by hand: delete the app, or use Clean.'],
+  [/[\\/]Library[\\/]Caches$/i, 'App caches. Apps rebuild them, but it\'s safest to let each app or "Clean" manage them.'],
+  [/[\\/]Library[\\/]Developer$/i, 'Xcode and simulator files. Xcode › Settings › Platforms can remove old simulators.'],
+  [/MobileSync([\\/]Backup)?$/i, 'iPhone and iPad backups. Old ones can be deleted in Finder › your device › Manage Backups.'],
+  [/[\\/]\.Trash$/i, 'Your Trash. It isn\'t really free until you empty it.'],
+  [/[\\/](Videos|Movies)$/i, 'Videos and screen recordings.'],
+  [/[\\/]OneDrive$/i, 'OneDrive files kept on this PC. Right-click › Free up space keeps them online only.'],
+  [/node_modules$|[\\/]\.(gradle|cache|npm|nuget|cargo)$/i, 'Developer caches. Tools download these again when needed.'],
+];
+const spaceHint = (p) => { const h = SPACE_HINTS.find(([re]) => re.test(p)); return h ? h[1] : ''; };
+const relHome = (p) => { const h = S.space && S.space.data && S.space.data.root.path; return h && p.toLowerCase().startsWith(h.toLowerCase()) ? '~' + p.slice(h.length) : p; };
+// Same rule as the app's main process: never whole folders inside AppData or Library, nor the standard top folders.
+const trashable = (p, isFile) => {
+  const rel = relHome(p); if (!rel.startsWith('~')) return false;
+  const parts = rel.slice(2).split(/[\\/]/); const first = (parts[0] || '').toLowerCase();
+  if (!parts[0]) return false;
+  if (/^(appdata|library)$/.test(first)) return !!isFile;
+  return !(parts.length === 1 && /^(desktop|documents|downloads|pictures|music|videos|movies|onedrive|applications|\.trash)$/.test(first));
+};
+function spaceLoad() {
+  if (S.space && S.space.loading) return;
+  S.space = { loading: true, open: (S.space && S.space.open) || new Set(), started: Date.now() };
+  wt.space().then((r) => { S.space = { ...S.space, loading: false, data: r && r.ok ? r : null, err: r && !r.ok ? r.msg : '' }; if (S.page === 'space') softRender(); });
+}
+function spaceRows(n, depth, max) {
+  return (n.kids || []).filter((k) => k.bytes > 0).map((k) => {
+    const open = S.space.open.has(k.path); const can = (k.kids || []).some((c) => c.bytes > 0);
+    const hint = spaceHint(k.path);
+    return `<div class="sprow" style="--d:${depth}"><button class="spname ${can ? '' : 'leaf'}" ${can ? `data-act="spToggle" data-p="${esc(k.path)}"` : ''}>${can ? ico('chev', 'i chev' + (open ? ' up' : '')) : '<i class="i"></i>'}<span class="ell">${esc(k.name)}</span></button>
+      <div class="spbar"><i style="width:${Math.max(1, (k.bytes / max) * 100)}%"></i></div><b class="num">${GB(k.bytes)}</b>
+      <div class="rowacts"><button class="btn sm ghost" data-act="openDir" data-p="${esc(k.path)}" title="Open">${ico('folder')}</button>${trashable(k.path, false) ? `<button class="btn sm ghost" data-act="spTrash" data-p="${esc(k.path)}" title="Move to the ${TRASHNAME()}">${ico('x')}</button>` : ''}</div>
+      ${hint ? `<div class="sphint">${esc(hint)}</div>` : ''}</div>${open ? spaceRows(k, depth + 1, max) : ''}`;
+  }).join('');
+}
+PAGES.space = () => {
+  if (!S.space) spaceLoad();
+  const P = S.space; const D = P.data;
+  const right = `<button class="btn" data-act="open" data-w="openStorage">${isMac() ? 'Storage settings' : 'Windows Storage settings'}</button><button class="btn" data-act="spRefresh"${P.loading ? ' disabled' : ''}>Measure again</button>`;
+  const top = head("What's using space", `Where the space on ${isMac() ? 'your Mac' : 'this PC'} goes, biggest first. Open any folder to look inside, and move what you don't need to the ${TRASHNAME()}.`, right);
+  if (P.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring your folders…</div>This takes up to a minute. Nothing is changed or deleted.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
+  if (!D) return top + `<div class="card pad"><div class="empty">${esc(P.err || 'Couldn\'t measure the folders.')}<div style="margin-top:14px"><button class="btn primary" data-act="spRefresh">Try again</button></div></div></div>`;
+  const dv = D.drive || {}; const used = dv.size ? dv.size - dv.free : 0; const mine = D.root.bytes; const rest = Math.max(0, used - mine);
+  const pct = (b) => (dv.size ? (b / dv.size) * 100 : 0);
+  const max = Math.max(...(D.root.kids || []).map((k) => k.bytes), 1);
+  const apps = S.res ? (S.res.installed || []).filter((a) => a.sizeMB > 300).sort((a, b) => b.sizeMB - a.sizeMB).slice(0, 10) : [];
+  const junkMB = S.res && S.res.perf ? S.res.perf.junkMB || 0 : 0;
+  return top + `<div class="grid"><div class="card pad s12"><h2>${ico('folder')} ${esc(dv.name || 'Disk')}<span class="grow"></span><span class="sub num">${GB(dv.free || 0)} free of ${GB(dv.size || 0)}</span></h2>
+      <div class="spdrive"><i class="mine" style="width:${pct(mine)}%"></i><i class="rest" style="width:${pct(rest)}%"></i></div>
+      <div class="legend splegend"><i class="mine"></i>Your files ${GB(mine)} <i class="rest"></i>${isMac() ? 'macOS, apps and system data' : 'Windows, programs and system files'} ${GB(rest)} <i class="free"></i>Free ${GB(dv.free || 0)}</div>
+      ${D.partial ? '<p class="faint" style="margin:8px 0 0;font-size:12.5px">Some folders were too big to finish measuring in a minute, so a few sizes are lower than they really are.</p>' : ''}
+      ${D.root.cloud > 1073741824 ? `<p class="faint" style="margin:8px 0 0;font-size:12.5px">${GB(D.root.cloud)} of online-only files aren't counted: they're in the cloud and take no space here.</p>` : ''}</div></div>
+  <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('folder')} Biggest folders in your home folder</h2></div><div class="sptree">${spaceRows(D.root, 0, max)}</div></div>
+    <div class="card pad s5"><h2>${ico('check')} Quick wins</h2>
+      <div class="chk">${sevDot(D.recycle > 1073741824 ? 'low' : 'ok')}<div class="grow"><div>${TRASHNAME()}</div><div class="faint" style="font-size:12.5px">Deleted files still use space until it's emptied.</div></div><span class="d num">${GB(D.recycle || 0)}</span>${D.recycle > 0 ? `<button class="btn sm" data-act="spEmpty">Empty</button>` : ''}</div>
+      <div class="chk">${sevDot(junkMB > 2000 ? 'low' : 'ok')}<div class="grow"><div>Old temporary files</div><div class="faint" style="font-size:12.5px">Temp files, crash dumps and error reports older than a day.</div></div><span class="d num">${junkMB ? fmtMB(junkMB) : '—'}</span><button class="btn sm" data-act="clean">Clean</button></div>
+      <div class="chk">${sevDot('info')}<div class="grow"><div>${isMac() ? 'Storage recommendations' : 'Storage Sense'}</div><div class="faint" style="font-size:12.5px">${isMac() ? 'macOS can store files in iCloud and empty the Trash automatically.' : 'Windows can clear temp files and old downloads automatically.'}</div></div><button class="btn sm" data-act="open" data-w="openStorage">Open</button></div></div></div>
+  <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('list')} Biggest files</h2></div>
+      ${(D.files || []).length ? `<div class="scroll"><table class="tbl"><tbody>${D.files.map((f) => `<tr><td class="ell" style="max-width:420px" title="${esc(f.path)}"><b>${esc(f.path.split(/[\\/]/).pop())}</b><div class="path ell">${esc(relHome(f.path))}</div>${spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')) ? `<div class="sphint" style="padding:2px 0 0">${esc(spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')))}</div>` : ''}</td><td class="r num">${GB(f.bytes)}</td>
+        <td><div class="rowacts"><button class="btn sm ghost" data-act="spReveal" data-p="${esc(f.path)}" title="Show in ${isMac() ? 'Finder' : 'File Explorer'}">${ico('folder')}</button>${trashable(f.path, true) ? `<button class="btn sm ghost" data-act="spTrash" data-p="${esc(f.path)}" data-file="1" title="Move to the ${TRASHNAME()}">${ico('x')}</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No single file over 200 MB in your home folder.</div>'}</div>
+    <div class="card s5"><div class="pad" style="padding-bottom:6px"><h2>${ico('box')} Biggest apps</h2></div>
+      ${!S.res ? needScanInline() : apps.length ? `<div class="scroll"><table class="tbl"><tbody>${apps.map((a) => `<tr><td class="ell" style="max-width:220px"><b>${esc(a.name)}</b><div class="faint" style="font-size:12px">${esc(a.publisher || '')}</div></td><td class="r num">${fmtMB(a.sizeMB)}</td><td>${a.uninstall || (isMac() && /\.app$/.test(a.location || '')) ? `<button class="btn sm danger" data-act="uninstall" data-n="${esc(a.name)}">${isMac() ? 'Trash' : 'Uninstall'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No app over 300 MB.</div>'}</div></div>`;
+};
+const needScanInline = () => '<div class="empty">Run a scan to see app sizes.<div style="margin-top:12px"><button class="btn sm primary" data-act="scan">Scan now</button></div></div>';
 
 PAGES.quarantine = () => {
   const q = S.q || { items: [], disabled: [] };
@@ -998,6 +1095,11 @@ document.addEventListener('click', async (e) => {
     case 'updCheck': updCheck(); softRender(); break;
     case 'updOne': await updRun([d.id]); break;
     case 'updAll': if (S.upd && await confirmBox(`Update ${S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').length} apps?`, 'They update one after another, quietly in the background. Save your work in any app on the list first, because it may close while it updates.', 'Update all', false)) await updRun(S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').map((a) => a.id)); break;
+    case 'spRefresh': S.space = null; spaceLoad(); softRender(); break;
+    case 'spToggle': { const o = S.space.open; if (o.has(d.p)) o.delete(d.p); else o.add(d.p); softRender(); break; }
+    case 'spReveal': report(await wt.reveal(d.p), 'Opened.'); break;
+    case 'spTrash': if (await confirmBox(`Move ${d.p.split(/[\\/]/).pop()} to the ${TRASHNAME()}?`, `${relHome(d.p)}\n\nYou can put it back from the ${TRASHNAME()} until you empty it.`, 'Move to ' + TRASHNAME(), false)) { const r = report(await wt.trashItem(d.p)); if (r && r.ok) { S.space = null; spaceLoad(); softRender(); } } break;
+    case 'spEmpty': if (await confirmBox(`Empty the ${TRASHNAME()}?`, `Everything in it (${GB(S.space.data.recycle)}) is deleted for good. This can't be undone.`, 'Empty ' + TRASHNAME())) { const r = report(await wt.emptyTrash()); if (r && r.ok) { S.space.data.recycle = 0; softRender(); } } break;
     case 'uninstall': if (await confirmBox(isMac() ? `Move ${d.n} to the Trash?` : `Uninstall ${d.n}?`, isMac() ? 'You can put it back from the Trash until you empty it.' : 'Its own uninstaller will open.', isMac() ? 'Move to Trash' : 'Uninstall', false)) report(await wt.uninstall(d.n)); break;
     default: break;
   }

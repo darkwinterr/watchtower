@@ -607,8 +607,8 @@ function analyzePerf(raw, procs, autoruns, add) {
   for (const d of raw.disks || []) {
     if (!d.sizeGB) continue;
     const pct = (100 * d.freeGB) / d.sizeGB;
-    if (d.drive.toUpperCase() === 'C:' && (d.freeGB < 10 || pct < 5)) sp('high', 'disk' + d.drive, `Drive C: is almost full (${d.freeGB} GB free)`, 'Windows needs free space for updates, the page file and temp files.', 'Clean junk (below), uninstall big unused apps, or run Disk Cleanup.');
-    else if (d.freeGB < 20 || pct < 12) sp('medium', 'disk' + d.drive, `Drive ${d.drive} is getting full (${d.freeGB} GB free)`, 'Low free space slows SSDs down.', 'Free up some space.');
+    if (d.drive.toUpperCase() === 'C:' && (d.freeGB < 10 || pct < 5)) sp('high', 'disk' + d.drive, `Drive C: is almost full (${d.freeGB} GB free)`, 'Windows needs free space for updates, the page file and temp files.', 'See what\'s using space to find the biggest folders and files, empty the Recycle Bin, and uninstall big apps you don\'t use.', { actions: ['space', 'openStorage'] });
+    else if (d.freeGB < 20 || pct < 12) sp('medium', 'disk' + d.drive, `Drive ${d.drive} is getting full (${d.freeGB} GB free)`, 'Low free space slows SSDs down.', 'See what\'s using space to find the biggest folders and files.', { actions: ['space', 'openStorage'] });
   }
   for (const pd of raw.physical || []) {
     if (pd.system && pd.media === 'HDD') sp('high', 'hdd', 'Windows is installed on a hard drive (HDD)', `${pd.name}: hard drives are 20–50× slower than SSDs at random reads. This is the #1 cause of a slow PC.`, 'Moving Windows to an SSD is the biggest upgrade possible.');
@@ -646,7 +646,7 @@ function analyzePerf(raw, procs, autoruns, add) {
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot and sits in memory afterwards.', 'Task Manager › Startup apps: disable the ones you don\'t need right away.', { actions: ['openStartupApps'] });
   else if (login.length > 7) sp('low', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot a little.', 'Disable the ones you don\'t need in Task Manager › Startup apps.', { actions: ['openStartupApps'] });
   const junk = raw.junk || []; const junkMB = junk.reduce((a, j) => a + j.mb, 0);
-  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of temporary and cache files`, 'Mostly harmless, but it takes up disk space.', 'Use "Clean" on the Speed page, or Settings › System › Storage › Temporary files.');
+  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of temporary and cache files`, 'Mostly harmless, but it takes up disk space.', 'Use "Clean safe items" on the Speed page, or see what\'s using space.', { actions: ['space'] });
   if (procs.length > 320) sp('low', 'proccount', `${procs.length} processes running`, 'A clean Windows 11 runs about 120–180. Background apps add up.', 'Look through the Apps page for things you don\'t need.');
   for (const g of s.gpus || []) {
     if (!g.driverDate || /microsoft|basic/i.test(g.name || '')) continue;
