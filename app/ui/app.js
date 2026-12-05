@@ -685,7 +685,7 @@ PAGES.installed = () => {
 };
 
 // ------------------------------------------------------------------ What's using space
-const GB = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(b >= 10737418240 ? 0 : 1) + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB');
+const GB = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(b >= 10737418240 ? 0 : 1) + ' GB' : !b ? '0 MB' : b < 524288 ? 'under 1 MB' : Math.round(b / 1048576) + ' MB');
 const TRASHNAME = () => (isMac() ? 'Trash' : 'Recycle Bin');
 // Plain-words notes for folders people find and wonder about.
 const SPACE_HINTS = [
@@ -723,7 +723,7 @@ const SYSPARTS = {
     vm: ['Memory swap and sleep image', 'macOS moves memory here when the RAM is full. It shrinks again after a restart.'],
     brew: ['Homebrew', 'Command-line tools you installed. Running "brew cleanup" in Terminal removes old versions.'],
     shared: ['Shared folder', 'Files in /Users/Shared, used by every account on this Mac.', 'reveal'],
-    other: ['Other system data', 'Caches, logs, Time Machine snapshots, other users\' files and space macOS keeps for itself. A lot of it is "purgeable": macOS frees it on its own when the disk gets full. Restarting and Clean up both shrink it.', 'clean'],
+    other: ['Other system data', 'Caches, logs, Time Machine snapshots, other users\' files and space macOS keeps for itself. A lot of it is "purgeable": macOS frees it on its own when the disk gets full. Clean up can remove local Time Machine snapshots and caches; restarting also helps.', 'clean'],
   },
   win: {
     windows: ['Windows itself', 'Includes old update files Windows keeps so updates can be undone. Storage settings › Cleanup recommendations can remove them.', 'storage'],
@@ -806,7 +806,7 @@ const needScanInline = () => '<div class="empty">Run a scan to see app sizes.<di
 
 // ------------------------------------------------------------------ Clean up: the user picks what to clean
 const CLGROUPS = [['safe', 'Safe to clean', 'Leftovers nothing needs. Recommended.'], ['browser', 'Browser caches', 'Saved copies of websites. You stay signed in; sites load a little slower the first time after.'],
-  ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
+  ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['system', 'System data', 'Kept by macOS itself. Removing it asks for your password.'], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
 function clLoad() {
   if (S.cl && S.cl.loading) return;
   S.cl = { loading: true, sel: new Set(), items: [] };
@@ -820,18 +820,23 @@ PAGES.clean = () => {
   if (C.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring what can be cleaned…</div>This takes a few seconds. Nothing is deleted yet.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
   if (C.result) {
     const R = C.result;
-    return top + `<div class="grid"><div class="card pad s12 clresult"><div class="okmark">${ico('check')}</div><h1>Freed ${GB(R.freed || 0)}</h1>
-      <div class="clres">${(R.results || []).map((r) => `<div class="chk">${sevDot(r.freed > 0 ? 'ok' : 'info')}<div class="grow"><div>${esc(r.name)}</div>${r.note ? `<div class="faint" style="font-size:12.5px">${esc(r.note)}</div>` : ''}</div><span class="d num">${GB(r.freed || 0)}</span></div>`).join('')}</div>
+    return top + `<div class="grid"><div class="card pad s12 clresult"><div class="okmark">${ico('check')}</div><h1>${R.freed > 0 ? `Freed ${GB(R.freed)}` : 'Nothing needed cleaning'}</h1>${R.freed > 0 ? '' : '<p class="faint" style="margin:6px 0 0">Everything you picked was already empty, too new or in use. Pick more items, or see What&#39;s using space for where the space really goes.</p>'}
+      <div class="clres">${(R.results || []).map((r) => `<div class="chk">${sevDot(r.freed > 0 ? 'ok' : 'info')}<div class="grow"><div>${esc(r.name)}</div>${r.note ? `<div class="faint" style="font-size:12.5px">${esc(r.note)}</div>` : ''}</div><span class="d num">${r.freed ? GB(r.freed) : '—'}</span></div>`).join('')}</div>
       <p class="faint" style="font-size:12.5px;margin:12px 0 0">Caches fill up again as you use your apps. That's normal and nothing to worry about.</p>
       <div class="split" style="margin-top:14px;justify-content:center"><button class="btn primary" data-act="clRefresh">Done</button></div></div></div>`;
   }
-  const sel = C.items.filter((i) => C.sel.has(i.id) && !i.blocked); const total = sel.reduce((t, i) => t + i.bytes, 0);
-  const row = (i) => `<label class="clrow ${i.blocked ? 'off' : ''}"><input type="checkbox" data-act="clPick" data-id="${esc(i.id)}"${C.sel.has(i.id) && !i.blocked ? ' checked' : ''}${i.blocked || C.running ? ' disabled' : ''}>
-    <div class="grow"><b>${esc(i.name)}</b><span>${esc(i.desc)}</span>${i.blocked ? `<span class="warnline">${esc(i.blocked)}</span>` : ''}</div><b class="num">${i.bytes ? GB(i.bytes) : '—'}</b></label>`;
+  const sel = C.items.filter((i) => C.sel.has(i.id) && !i.blocked && !(i.denied && i.id !== 'trash')); const total = sel.reduce((t, i) => t + i.bytes, 0);
+  const canTrashBlind = (i) => i.id === 'trash' && i.denied;   // Finder can empty the Trash even when macOS hides it from Watchtower
+  const empty = (i) => !i.bytes && !i.count && !canTrashBlind(i);
+  const off = (i) => i.blocked || (i.denied && !canTrashBlind(i)) || empty(i);
+  const sizeTxt = (i) => (i.count ? `${i.count} snapshot${i.count === 1 ? '' : 's'}` : i.denied ? (isMac() ? 'Hidden' : 'Admin only') : i.bytes ? GB(i.bytes) : 'Empty');
+  const row = (i) => `<label class="clrow ${off(i) ? 'off' : ''}"><input type="checkbox" data-act="clPick" data-id="${esc(i.id)}"${C.sel.has(i.id) && !off(i) ? ' checked' : ''}${off(i) || C.running ? ' disabled' : ''}>
+    <div class="grow"><b>${esc(i.name)}</b><span>${esc(i.desc)}</span>${i.blocked ? `<span class="warnline">${esc(i.blocked)}</span>` : i.denied && !isMac() ? '<span class="warnline">Windows only lets administrators clean this folder.</span>' : i.denied ? `<span class="warnline">macOS hides this folder from Watchtower${canTrashBlind(i) ? ', so the size is unknown. Emptying still works' : ''}. Give Watchtower Full Disk Access to ${canTrashBlind(i) ? 'see the size' : 'clean it'}.</span>` : ''}</div><b class="num">${sizeTxt(i)}</b></label>`;
   const groups = CLGROUPS.map(([g, title, sub]) => { const items = C.items.filter((i) => i.group === g); if (!items.length) return '';
-    return `<div class="clgroup"><div class="clhead"><h2>${typeof title === 'function' ? title() : title}</h2><span class="faint">${esc(sub)}</span>${items.length > 1 ? `<button class="btn sm ghost" data-act="clAll" data-g="${g}"${C.running ? ' disabled' : ''}>${items.filter((i) => !i.blocked).every((i) => C.sel.has(i.id)) ? 'None' : 'All'}</button>` : ''}</div>${items.map(row).join('')}</div>`; }).join('');
+    return `<div class="clgroup"><div class="clhead"><h2>${typeof title === 'function' ? title() : title}</h2><span class="faint">${esc(sub)}</span>${items.filter((i) => !off(i)).length > 1 ? `<button class="btn sm ghost" data-act="clAll" data-g="${g}"${C.running ? ' disabled' : ''}>${items.filter((i) => !off(i)).every((i) => C.sel.has(i.id)) ? 'None' : 'All'}</button>` : ''}</div>${items.map(row).join('')}</div>`; }).join('');
   return top + `<div class="card pad clbar"><div class="grow"><b>${sel.length ? `${sel.length} selected · ${GB(total)}` : 'Nothing selected'}</b><span class="faint">Cleaning frees disk space. It makes the biggest difference when your disk is nearly full.</span></div>
       <button class="btn primary" data-act="clRun"${!sel.length || C.running ? ' disabled' : ''}>${C.running ? 'Cleaning…' : 'Clean selected'}</button></div>
+    ${isMac() && C.items.some((i) => i.denied) ? `<div class="card pad abnote"><div class="grow"><b>macOS is hiding some folders from Watchtower</b><span class="faint">Turn on Watchtower in Full Disk Access, then come back and click Measure again. Watchtower only reads and cleans the items listed here.</span></div><button class="btn sm primary" data-act="open" data-w="openFDA">Open Full Disk Access</button></div>` : ''}
     <div class="card pad">${groups}</div>`;
 };
 
@@ -1109,10 +1114,11 @@ document.addEventListener('click', async (e) => {
     case 'clean': go('clean'); break;
     case 'clRefresh': S.cl = null; clLoad(); softRender(); break;
     case 'clPick': if (a.checked) S.cl.sel.add(d.id); else S.cl.sel.delete(d.id); softRender(); break;
-    case 'clAll': { const items = S.cl.items.filter((i) => i.group === d.g && !i.blocked); const all = items.every((i) => S.cl.sel.has(i.id)); for (const i of items) { if (all) S.cl.sel.delete(i.id); else S.cl.sel.add(i.id); } softRender(); break; }
+    case 'clAll': { const items = S.cl.items.filter((i) => i.group === d.g && !i.blocked && (i.bytes || i.count) && !i.denied); const all = items.every((i) => S.cl.sel.has(i.id)); for (const i of items) { if (all) S.cl.sel.delete(i.id); else S.cl.sel.add(i.id); } softRender(); break; }
     case 'clRun': {
       const C = S.cl; const ids = C.items.filter((i) => C.sel.has(i.id) && !i.blocked).map((i) => i.id); if (!ids.length) break;
       if (ids.includes('trash') && !(await confirmBox(`Empty the ${TRASHNAME()} too?`, `Everything in the ${TRASHNAME()} is deleted for good. This can't be undone.`, 'Clean and empty'))) break;
+      if (ids.includes('snapshots') && !(await confirmBox('Remove local Time Machine snapshots?', 'macOS asks for your password. Backups on your Time Machine drive are kept; only the copies on this Mac are removed, and Time Machine makes new ones over time.', 'Remove snapshots', false))) break;
       C.running = true; softRender();
       const r = await wt.cleanRun(ids); C.running = false;
       if (r && r.ok) { C.result = r; if (S.res && S.res.perf) S.res.perf.junkMB = 0; } else report(r);

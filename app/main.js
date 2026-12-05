@@ -330,7 +330,7 @@ const OPENERS = MAC ? {
   openSecurity: ['uri', XS + 'com.apple.preference.security'], openFileVault: ['uri', XS + 'com.apple.preference.security?FDE'], openFirewall: ['uri', XS + 'com.apple.preference.security?Firewall'],
   openUpdates: ['uri', XS + 'com.apple.preferences.softwareupdate'], openSharing: ['uri', XS + 'com.apple.preferences.sharing'], openUsers: ['uri', XS + 'com.apple.preferences.users'],
   openProfiles: ['uri', XS + 'com.apple.preferences.configurationprofiles'], openLoginItems: ['uri', XS + 'com.apple.LoginItems-Settings.extension'], openStartupApps: ['uri', XS + 'com.apple.LoginItems-Settings.extension'],
-  openStorage: ['uri', XS + 'com.apple.settings.Storage'], openPower: ['uri', XS + 'com.apple.preference.battery'],
+  openStorage: ['uri', XS + 'com.apple.settings.Storage'], openFDA: ['uri', XS + 'com.apple.preference.security?Privacy_AllFiles'], openPower: ['uri', XS + 'com.apple.preference.battery'],
   openPrivacyCam: ['uri', XS + 'com.apple.preference.security?Privacy_Camera'], openPrivacyMic: ['uri', XS + 'com.apple.preference.security?Privacy_Microphone'], openPrivacyLoc: ['uri', XS + 'com.apple.preference.security?Privacy_LocationServices'],
   openActivity: ['path', ['/System/Applications/Utilities/Activity Monitor.app', '/Applications/Utilities/Activity Monitor.app']],
   openKeychain: ['path', ['/System/Applications/Utilities/Keychain Access.app', '/System/Library/CoreServices/Applications/Keychain Access.app']], openApps: ['path', ['/Applications']],

@@ -31,6 +31,8 @@ function catalog() {
   if (MAC) {
     const L = path.join(HOME, 'Library'); const C = path.join(L, 'Caches');
     return [
+      { id: 'mactemp', group: 'safe', name: 'Temporary files', desc: 'Files apps left in your temporary folder. Anything from the last day is kept, in case it\'s still needed.', paths: [os.tmpdir()] },
+      { id: 'ipsw', group: 'safe', name: 'Old iPhone and iPad updates', desc: 'Software update files Finder downloaded when it updated a device. It downloads them again if needed.', paths: ['iPhone', 'iPad', 'iPod'].map((d) => path.join(L, 'iTunes', `${d} Software Updates`)), olderThan: 0 },
       { id: 'reports', group: 'safe', name: 'Crash and diagnostic reports', desc: 'Reports saved when an app crashed. Only useful to developers.', paths: [path.join(L, 'Logs', 'DiagnosticReports')] },
       { id: 'logs', group: 'safe', name: 'Old app logs', desc: 'Log files older than a week. Apps keep writing new ones.', paths: [path.join(L, 'Logs')], olderThan: 7 * DAY },
       { id: 'xcode', group: 'safe', name: 'Xcode build data', desc: 'Leftovers from building apps in Xcode. Xcode rebuilds them when needed.', paths: [path.join(L, 'Developer', 'Xcode', 'DerivedData')] },
@@ -41,6 +43,8 @@ function catalog() {
       { id: 'spotify', group: 'apps', name: 'Spotify cache', desc: 'Songs Spotify streamed and saved. Downloaded playlists are kept.', paths: [path.join(C, 'com.spotify.client')], app: ['Spotify'], olderThan: 0 },
       { id: 'caches', group: 'apps', name: 'All other app caches', desc: 'Every app\'s cache folder. Apps rebuild them, so they run a little slower the first time after. Close your apps first.', paths: [C], olderThan: 0, match: /^(?!(Google|Firefox|Microsoft Edge|com\.spotify\.client)$)/i },
       { id: 'devicesupport', group: 'apps', name: 'Old iPhone debug files', desc: 'Xcode copies these from every iPhone you connected. Only needed for app development.', paths: [path.join(L, 'Developer', 'Xcode', 'iOS DeviceSupport')], olderThan: 0 },
+      { id: 'devcaches', group: 'apps', name: 'Developer tool caches', desc: 'Downloaded packages kept by npm, Gradle and the iOS Simulator. They download again when a project needs them.', paths: [path.join(HOME, '.npm', '_cacache'), path.join(HOME, '.gradle', 'caches'), path.join(L, 'Developer', 'CoreSimulator', 'Caches')], olderThan: 0 },
+      { id: 'snapshots', group: 'system', name: 'Local Time Machine snapshots', desc: 'Backups macOS keeps on this disk between Time Machine backups. Often the biggest part of "System Data". Your backups on the Time Machine drive are not touched. macOS asks for your password.', special: 'snapshots' },
       { id: 'trash', group: 'trash', name: 'Trash', desc: 'Everything in the Trash is deleted for good.', special: 'trash' },
     ];
   }
@@ -68,13 +72,17 @@ function catalog() {
   ];
 }
 
-const DEFAULT_ON = new Set(['temp', 'wintemp', 'reports', 'thumbs', 'wudl', 'delivery', 'logs', 'xcode']);
+const DEFAULT_ON = new Set(['temp', 'wintemp', 'reports', 'thumbs', 'wudl', 'delivery', 'logs', 'xcode', 'mactemp', 'ipsw']);
 
-async function sizeOf(dir, filter, olderThan) {
+// info (optional) learns whether the folder exists and whether macOS privacy protection blocked reading it.
+async function sizeOf(dir, filter, olderThan, info) {
   let t = 0; const st = [dir]; const cut = Date.now() - olderThan;
   while (st.length) {
     const d = st.pop(); let ents;
-    try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch { continue; }
+    try { ents = await fs.promises.readdir(d, { withFileTypes: true }); if (info && d === dir) info.exists = true; } catch (e) {
+      if (info && d === dir && (e.code === 'EPERM' || e.code === 'EACCES')) { info.exists = true; info.denied = true; }
+      continue;
+    }
     for (const e of ents) {
       if (e.isSymbolicLink()) continue;
       const f = path.join(d, e.name);
@@ -99,11 +107,24 @@ function pendingReboot() {
     ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired'], { windowsHide: true }, (e) => resolve(!e)));
 }
 
-async function special(kind, act, ps) {
+// Free space on the Mac's disk, to tell how much emptying the Trash or removing snapshots really freed.
+function macFree() {
+  return new Promise((res) => execFile('/bin/df', ['-k', HOME], (e, out) => { const l = !e && String(out).trim().split('\n').pop().split(/\s+/); res(l ? +l[3] * 1024 : 0); }));
+}
+function snapshotCount() {
+  return new Promise((res) => execFile('/usr/bin/tmutil', ['listlocalsnapshots', '/'], { timeout: 20e3 }, (e, out) => res((String(out || '').match(/com\.apple\.TimeMachine\./g) || []).length)));
+}
+
+async function special(kind, act, ps, info) {
+  if (kind === 'snapshots') {
+    if (!act) { const n = await snapshotCount(); if (info) { info.exists = n > 0; info.count = n; } return 0; }
+    // Local Time Machine snapshots belong to the system, so macOS asks for the password. Backups on the Time Machine disk are not touched.
+    return new Promise((res) => execFile('/usr/bin/osascript', ['-e', 'do shell script "/usr/bin/tmutil deletelocalsnapshots /" with prompt "Watchtower wants to remove local Time Machine snapshots." with administrator privileges'], { timeout: 300e3 }, (e) => res(!e)));
+  }
   if (kind === 'trash') {
     if (MAC) {
       const t = path.join(HOME, '.Trash');
-      if (!act) return sizeOf(t, null, 0);
+      if (!act) { const i = info || {}; const b = await sizeOf(t, null, 0, i); i.exists = true; return b; }
       return new Promise((res) => execFile('/usr/bin/osascript', ['-e', 'tell application "Finder" to empty trash'], { timeout: 120e3 }, (e) => res(!e)));
     }
     const script = act ? 'Clear-RecycleBin -Force -ErrorAction SilentlyContinue; "ok"'
@@ -125,14 +146,17 @@ async function list(ps) {
   const [procs, reboot] = await Promise.all([running(), pendingReboot()]);
   const items = await Promise.all(catalog().map(async (c) => {
     const older = c.olderThan != null ? c.olderThan : DAY;
-    let bytes = 0;
-    if (c.special) bytes = await special(c.special, false, ps);
-    else for (const p of c.paths) for (const d of expand(p)) bytes += await sizeOf(d, c.match, older);
+    let bytes = 0; const info = { exists: false, denied: false };
+    if (c.special) { if (c.special !== 'snapshots') info.exists = true; bytes = await special(c.special, false, ps, info); }
+    else for (const p of c.paths) for (const d of expand(p)) bytes += await sizeOf(d, c.match, older, info);
     const openApp = (c.app || []).find((a) => procs.has(a.toLowerCase()));
     const blocked = openApp ? `Close ${c.name.replace(/ (cache|logs)$/i, '')} first` : c.notIfPendingReboot && reboot ? 'Restart your PC first: an update is waiting' : '';
-    return { id: c.id, group: c.group, name: c.name, desc: c.desc, bytes, blocked, on: DEFAULT_ON.has(c.id) && !blocked && bytes > 0 };
+    // denied: macOS privacy protection hid the folder, so its size is unknown until Watchtower has Full Disk Access.
+    return { id: c.id, group: c.group, name: c.name, desc: c.desc, bytes, blocked, denied: info.denied, count: info.count, exists: info.exists,
+      on: DEFAULT_ON.has(c.id) && !blocked && bytes > 0 };
   }));
-  return { ok: true, items: items.filter((i) => i.bytes > 0 || i.group === 'safe') };
+  // Apps that aren't installed are left out; everything else is listed, even when empty, so nothing looks missing.
+  return { ok: true, items: items.filter((i) => i.exists || i.bytes > 0 || i.group === 'safe') };
 }
 
 async function cleanDir(dir, filter, olderThan) {
@@ -146,7 +170,7 @@ async function cleanDir(dir, filter, olderThan) {
     }
     try { const s = await fs.promises.lstat(f); if (olderThan && s.mtimeMs >= cut) { skipped++; return; } await fs.promises.unlink(f); freed += s.size; } catch { skipped++; }
   }
-  let ents; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return { freed, skipped }; }
+  let ents; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return { freed, skipped, denied: e.code === 'EPERM' || e.code === 'EACCES' }; }
   for (const e of ents) {
     if (filter && !filter.test(e.name)) continue;
     if (e.isSymbolicLink()) continue;
@@ -164,12 +188,17 @@ async function clean(ids, ps) {
     if (openApp) { results.push({ id: c.id, name: c.name, freed: 0, note: `Skipped: close ${c.name.replace(/ (cache|logs)$/i, '')} first.` }); continue; }
     if (c.notIfPendingReboot && reboot) { results.push({ id: c.id, name: c.name, freed: 0, note: 'Skipped: restart first, an update is waiting.' }); continue; }
     if (c.special) {
-      const before = await special(c.special, false, ps); const ok = await special(c.special, true, ps); const after = ok ? await special(c.special, false, ps) : before;
-      results.push({ id: c.id, name: c.name, freed: Math.max(0, before - after), note: ok ? '' : 'Couldn\'t clean this one.' }); continue;
+      // On a Mac the Trash may be hidden from Watchtower and snapshots have no size, so measure the disk's free space instead.
+      const useDf = MAC; const free0 = useDf ? await macFree() : 0;
+      const before = useDf ? 0 : await special(c.special, false, ps); const ok = await special(c.special, true, ps);
+      const freed = useDf ? Math.max(0, (await macFree()) - free0) : Math.max(0, before - (ok ? await special(c.special, false, ps) : before));
+      results.push({ id: c.id, name: c.name, freed, note: ok ? (useDf && c.special === 'snapshots' ? 'macOS can take a few minutes to show the freed space.' : '') : (c.special === 'snapshots' ? 'Cancelled, or macOS didn\'t allow it.' : 'Couldn\'t clean this one.') }); continue;
     }
-    let freed = 0; let skipped = 0;
-    for (const p of c.paths) for (const d of expand(p)) { const r = await cleanDir(d, c.match, c.olderThan != null ? c.olderThan : DAY); freed += r.freed; skipped += r.skipped; }
-    results.push({ id: c.id, name: c.name, freed, note: skipped ? `${skipped} file(s) in use or too new were kept.` : '' });
+    let freed = 0; let skipped = 0; let denied = false;
+    for (const p of c.paths) for (const d of expand(p)) { const r = await cleanDir(d, c.match, c.olderThan != null ? c.olderThan : DAY); freed += r.freed; skipped += r.skipped; denied = denied || r.denied; }
+    const old = c.olderThan == null ? 'a day' : c.olderThan >= 7 * DAY ? 'a week' : '';
+    results.push({ id: c.id, name: c.name, freed, note: denied ? 'macOS blocked access. Give Watchtower Full Disk Access to clean this.'
+      : skipped ? `${skipped} file${skipped === 1 ? ' was' : 's were'} kept: ${old ? `newer than ${old}, or ` : ''}still in use.` : freed ? '' : 'Nothing to remove.' });
   }
   const total = results.reduce((t, r) => t + r.freed, 0);
   return { ok: true, results, freed: total };
