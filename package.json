@@ -1,7 +1,7 @@
 {
   "name": "watchtower-build",
   "private": true,
-  "version": "3.4.7",
+  "version": "3.4.8",
   "description": "Build tooling for Watchtower. The app itself lives in app/.",
   "license": "MIT",
   "scripts": {
