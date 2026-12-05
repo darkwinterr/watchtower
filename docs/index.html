@@ -59,6 +59,12 @@ h2{font-size:clamp(28px,4vw,38px);letter-spacing:-1px;margin:0 0 10px}
 .tabs button{font:inherit;color:var(--dim);background:var(--glass);border:1px solid var(--line);padding:8px 18px;border-radius:99px;cursor:pointer}
 .tabs button.on{color:#0b0e14;background:#f4f7fb}
 .pane{display:none}.pane.on{display:block}
+.tabs.scroll-x{flex-wrap:wrap}
+.step .tip{margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text)}
+.step p+p{margin-top:10px}
+ul.list{margin:10px 0 0;padding-left:20px;color:var(--dim);font-size:15px}ul.list li{margin:5px 0}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}.tbl th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:12px 14px}.tbl td{padding:12px 14px;border-top:1px solid var(--line);color:var(--dim);vertical-align:top}.tbl td:first-child{color:var(--text);white-space:nowrap}.tbl td:last-child{white-space:nowrap}
+#t-help details:last-child{margin-bottom:0}
 code{font-family:ui-monospace,"Cascadia Mono",Menlo,monospace;font-size:13.5px;background:rgba(255,255,255,.08);padding:2px 7px;border-radius:6px}
 .gallery{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .gallery figure{margin:0;padding:8px}.gallery img{width:100%;border-radius:12px;display:block}
@@ -69,7 +75,7 @@ details{padding:18px 22px;margin-bottom:12px}
 summary{cursor:pointer;font-weight:600}details p{color:var(--dim);margin:10px 0 0}
 footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s var(--ease),transform .7s var(--ease)}.reveal.in{opacity:1;transform:none}
-@media (max-width:640px){nav .links{display:none}.hero{padding-top:54px}}
+@media (max-width:640px){nav .links{display:none}.hero{padding-top:54px}.tabs.scroll-x{gap:6px}.tabs.scroll-x button{padding:6px 12px;font-size:14px}.step{grid-template-columns:1fr;gap:10px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style>
 </head>
@@ -165,20 +171,106 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 
 <section class="wrap reveal" id="tutorial">
   <h2>How to use it</h2>
-  <p class="sub">Five minutes from download to a cleaner, faster computer.</p>
-  <div class="steps">
-    <div class="glass step"><div><h3>Run a scan</h3><p>Click <b>Scan now</b>. It only reads, so it is always safe to run.</p></div></div>
-    <div class="glass step"><div><h3>Read the Dashboard</h3><p>The <b>Security</b> and <b>Speed</b> scores show how you are doing. <b>Needs your attention</b> lists the most important findings first.</p></div></div>
-    <div class="glass step"><div><h3>Open a finding</h3><p>Every finding says <b>why</b> it was flagged and <b>where it lives</b>. Check it on VirusTotal or with Defender if you are not sure.</p>
+  <p class="sub">Everything Watchtower does, page by page, and what each button really does. New here? Start with the first tab. The app also has a one-minute tour the first time you open it (replay it any time from Settings › Tour).</p>
+  <div class="tabs scroll-x"><button data-pane="t-start" class="on">Start here</button><button data-pane="t-threats">Threats</button><button data-pane="t-buttons">Which button?</button><button data-pane="t-speed">Speed &amp; space</button><button data-pane="t-adblock">Ad blocker</button><button data-pane="t-pages">Other pages</button><button data-pane="t-help">If something goes wrong</button></div>
+
+  <div class="pane on" id="t-start"><div class="steps">
+    <div class="glass step"><div><h3>Run your first scan</h3><p>Click <b>Scan now</b> in the top right. A <b>quick scan</b> takes a minute or two and covers the places malware usually hides. A <b>deep scan</b> goes through everything: processes, every auto-start point, scheduled tasks, services, drivers, hijack points, WMI subscriptions, loaded DLLs, recently dropped files, firewall rules, certificates, accounts and browser extensions, and checks every file. It takes longer, so run one now and then or when something feels wrong.</p>
+      <p class="tip">Scanning only reads. It never deletes, ends or changes anything, so it's always safe to run, even on a PC you're worried about.</p></div></div>
+    <div class="glass step"><div><h3>Read the Dashboard</h3><p>Two scores sum up your computer: <b>Security</b> (is anything risky or suspicious?) and <b>Speed</b> (is anything slowing it down?). Below them, <b>Needs your attention</b> lists the most important findings first, so you only need to look at the top few.</p>
+      <p>The <b>Protection</b> card shows your built-in defences at a glance: Microsoft Defender, real-time and tamper protection, virus definitions, the firewall, <b>Windows Update</b>, <b>User Account Control</b>, <b>Secure Boot</b> and <b>drive encryption</b> (on a Mac: Gatekeeper, SIP, FileVault and the firewall). Green means fine, a grey-blue dot means optional, red means something you should turn back on.</p></div></div>
+    <div class="glass step"><div><h3>Work through the findings</h3><p>Click a finding to open it. Each one tells you <b>why</b> it was flagged, <b>where</b> it lives on your computer, who signed it, and then answers two questions in plain words: <b>Could this be a false alarm?</b> and <b>What should I do?</b> The colour shows how serious it is:</p>
       <div class="legend" style="margin-top:12px">
         <div><span class="dot" style="background:#ff4d6d;box-shadow:0 0 10px #ff4d6d"></span><span><b>Threat / High</b>: looks like malware or a real risk. Deal with it now.</span></div>
         <div><span class="dot" style="background:#ffbe55"></span><span><b>Medium</b>: worth a look. Often fine if you installed it yourself.</span></div>
-        <div><span class="dot" style="background:#8fb8ff"></span><span><b>Low / Info</b>: usually harmless, shown so nothing is hidden.</span></div>
+        <div><span class="dot" style="background:#8fb8ff"></span><span><b>Low / Info</b>: usually harmless, shown so nothing is hidden from you.</span></div>
       </div></div></div>
-    <div class="glass step"><div><h3>Fix it</h3><p><b>End process</b> stops it now. <b>Quarantine</b> locks the file away. <b>Disable startup</b> stops it starting with your computer. <b>I trust this</b> hides it next time. Everything except deletes can be undone from <b>More › Quarantine</b>.</p></div></div>
-    <div class="glass step"><div><h3>Set it and forget it</h3><p>In <b>Settings › Automatic</b>, turn on <b>Scheduled scans</b> (daily or weekly) and pick Dark, Light or System. Updates install in one click from the Dashboard.</p></div></div>
-    <div class="glass step"><div><h3>Speed things up</h3><p>On the <b>Speed</b> tab, see what is using your CPU and memory, clean safe junk files, and turn off startup apps you do not need.</p></div></div>
+    <div class="glass step"><div><h3>Turn on scheduled scans</h3><p>In <b>Settings</b>, set <b>Scheduled scans</b> to daily or weekly and pick a time. Watchtower scans in the background, even when it's closed, and only alerts you if something new turns up. This needs the installed version, not the portable zip.</p></div></div>
+    <div class="glass step"><div><h3>Keep Watchtower up to date</h3><p>When a new version is out, a banner offers to install it. Click it and Watchtower closes, updates itself and opens again on its own in about half a minute. <b>Settings › Check for updates</b> looks right away, and <b>What's new</b> (under More) lists every change.</p></div></div>
+  </div></div>
+
+  <div class="pane" id="t-threats"><div class="steps">
+    <div class="glass step"><div><h3>Check before you remove anything</h3><p>Not sure about a file? Click <b>Check with Defender</b> to have Microsoft Defender scan just that file, or <b>VirusTotal</b> to see what about 70 antivirus engines think of it. If Defender says it's clean, a false alarm is much more likely; if it says <i>threat</i>, it isn't a false alarm.</p></div></div>
+    <div class="glass step"><div><h3>Know the usual false alarms</h3><p>Watchtower shows everything unusual, not only viruses, so some findings are harmless. The most common ones:</p>
+      <ul class="list"><li><b>Hidden scheduled tasks</b> from Google, Microsoft, Adobe and other updaters. They hide on purpose. Fine if the Signature line names a company you know.</li>
+      <li><b>Unsigned programs</b> such as game mods, small free tools and things you built yourself.</li>
+      <li><b>Remote-control apps</b> (TeamViewer, AnyDesk, Parsec) that you installed on purpose.</li>
+      <li><b>Commands in your PowerShell history</b> that you remember running, for example an install command from a project's official site.</li>
+      <li><b>Unusual network ports</b> used by games, chat apps, VPNs and torrent clients.</li></ul>
+      <p>If you recognise it, press <b>I trust this</b> and it won't be flagged again.</p></div></div>
+    <div class="glass step"><div><h3>When it's real</h3><p>If Defender calls it a threat, or you're sure you never installed it: <b>Quarantine</b> the file (this also stops it if it's running), <b>Disable startup</b> for anything that starts it, then run a full Defender scan from <b>Windows Security</b>. If it was spyware or a remote-access tool, change your important passwords <b>from another device</b>, because the infected one may still be watched.</p></div></div>
+    <div class="glass step"><div><h3>Am I being watched?</h3><p>Worried someone is spying on you? This page (under <b>More</b>) brings together the signs of stalkerware and remote spying and explains each one. Read its advice before removing anything: if someone installed spyware on purpose, removing it can alert them, so the page also points you to safe help such as stopstalkerware.org.</p></div></div>
+  </div></div>
+
+  <div class="pane" id="t-buttons">
+    <p class="sub" style="margin-bottom:18px">Every action asks before it does anything, and almost everything can be undone from <b>More › Quarantine</b>.</p>
+    <div class="glass card" style="padding:6px 8px;overflow-x:auto"><table class="tbl">
+      <tr><th>Button</th><th>What it does</th><th>Undo?</th></tr>
+      <tr><td><b>Check with Defender</b></td><td>Scans just that file with Microsoft Defender. Changes nothing.</td><td>Nothing to undo</td></tr>
+      <tr><td><b>VirusTotal</b></td><td>Opens VirusTotal's report for the file, found by its fingerprint (SHA-256). The file itself is not uploaded.</td><td>Nothing to undo</td></tr>
+      <tr><td><b>Show in folder</b></td><td>Opens File Explorer or Finder at the file.</td><td>Nothing to undo</td></tr>
+      <tr><td><b>End process</b></td><td>Stops the program right now. It can start again next time you restart. Unsaved work in it is lost.</td><td>Just open it again</td></tr>
+      <tr><td><b>Quarantine</b></td><td>Moves the file into Watchtower's locked vault so it can't run, and ends it if it's running.</td><td>Yes: Quarantine › Restore</td></tr>
+      <tr><td><b>Disable startup</b></td><td>Stops it starting by itself. Nothing is deleted, and Watchtower keeps a backup.</td><td>Yes: Quarantine › Disabled items › Undo</td></tr>
+      <tr><td><b>Try without it</b></td><td>On the Startup page: turns an item off for one restart, then asks whether everything still worked.</td><td>Yes, one click</td></tr>
+      <tr><td><b>Reset to Windows default</b></td><td>Puts a Windows setting that a program took over back to its normal value.</td><td>Change it back by hand</td></tr>
+      <tr><td><b>Remove exclusion</b></td><td>Stops Defender skipping a folder, file type or program.</td><td>Add it again in Windows Security</td></tr>
+      <tr><td><b>I trust this</b></td><td>Hides the finding from now on. On speed tips it's called <b>Hide this tip</b>.</td><td>Yes: Stop trusting</td></tr>
+      <tr><td><b>Uninstall</b></td><td>Opens the app's own uninstaller (on a Mac, moves it to the Trash).</td><td>Reinstall the app</td></tr>
+    </table></div>
+    <p class="sub" style="margin-top:18px"><b>End process or Quarantine?</b> End process only stops it for now. Quarantine is what removes a bad file, and it can still be restored if you change your mind.</p>
   </div>
+
+  <div class="pane" id="t-speed"><div class="steps">
+    <div class="glass step"><div><h3>Tips for this PC</h3><p>The <b>Speed</b> page lists what's slowing your computer down: memory nearly full, a nearly full disk, too many startup apps, apps hogging the CPU, power saving left on, an old graphics driver, a PC that hasn't restarted in weeks. Each tip answers <b>Is this a problem?</b> and <b>What should I do?</b>, with a button that opens the right setting. Don't care about one? Press <b>Hide this tip</b>.</p></div></div>
+    <div class="glass step"><div><h3>Busiest right now</h3><p>A live list of what's using your CPU, memory and graphics card at this moment. The <b>Apps</b> page groups the same thing by program (all of Chrome's processes together, for example), and <b>Processes</b> shows every single process with who signed it and where it lives.</p></div></div>
+    <div class="glass step"><div><h3>What's using space</h3><p>Disk nearly full? Open <b>What's using space</b> (from the Speed page, a disk-full tip, or <b>More</b>). It measures your folders in about a minute and shows:</p>
+      <ul class="list"><li><b>Biggest folders</b>, three levels deep. Click one to look inside, with plain notes for confusing ones like AppData, Temp, shader caches and Library.</li>
+      <li><b>Biggest files</b> over 200 MB, like old videos, installers and disk images.</li>
+      <li><b>Biggest apps</b>, with an Uninstall button.</li>
+      <li><b>Quick wins</b>: empty the Recycle Bin or Trash, clean old temporary files, and open Storage settings.</li></ul>
+      <p>You can move your own files and folders to the Recycle Bin or Trash from here, and put them back from there. Folders inside AppData and Library can't be removed this way, because apps keep their settings there. Online-only OneDrive and iCloud files aren't counted, since they take no space.</p></div></div>
+    <div class="glass step"><div><h3>Clean safe items</h3><p>Removes only temp files, crash dumps and error reports older than a day. Caches that apps manage themselves, and the Trash, are left alone.</p></div></div>
+    <div class="glass step"><div><h3>Startup and app updates</h3><p>On <b>Startup</b>, turn off apps you don't need the moment your computer starts. They still work when you open them yourself. Not sure? Use <b>Try without it</b>. On <b>Installed</b> (Windows), the <b>App updates</b> card lists apps with newer versions waiting and updates them one at a time or all at once. Old app versions are one of the most common ways malware gets in.</p></div></div>
+  </div></div>
+
+  <div class="pane" id="t-adblock"><div class="steps">
+    <div class="glass step"><div><h3>Turn it on</h3><p>Open <b>Ad blocker</b> and press <b>Turn on</b>. It blocks ads, trackers, scam and malware sites for <b>every</b> browser and app on the computer at once, including Discord, Spotify and games, with nothing to install in your browser. The first time takes about 10 seconds while the block lists download. On a Mac, macOS asks for your password once.</p>
+      <p class="tip">The switches under <b>What to block</b> only work while the ad blocker itself is on. The page tells you if it's off.</p></div></div>
+    <div class="glass step"><div><h3>Choose what to block</h3><p><b>Ads and trackers</b> with a choice of <b>Strict</b> (blocks the most) or <b>Balanced</b> (keeps links in ads and marketing emails working). Plus <b>Malware, phishing and scams</b>, <b>Windows and Apple tracking</b>, <b>Gambling</b> and <b>Adult content</b>. Under <b>Encrypted DNS</b>, pick Quad9, Cloudflare, Mullvad or Google: everything that isn't blocked is looked up privately over HTTPS, so your internet provider can't see which sites you visit.</p></div></div>
+    <div class="glass step"><div><h3>A site or app broke?</h3><p>Look at the <b>Live</b> list while you open it and press <b>Allow</b> next to what it needs. Or add the site to <b>Always allow</b>. If a lot breaks, switch Strict to Balanced, or press <b>Pause 5 min</b> to check whether the ad blocker is the cause.</p></div></div>
+    <div class="glass step"><div><h3>What it can't block</h3><p>Ads that come from the same server as the video, like YouTube's, and pop-up sites that change their address every day (common on free streaming sites). For those, also install <b>uBlock Origin Lite</b> in your browser. A VPN may use its own DNS and skip the ad blocker while it's connected.</p></div></div>
+    <div class="glass step"><div><h3>If the internet stops</h3><p>Short Wi-Fi drops are handled: sites you visited recently keep loading until the connection comes back. If websites stop loading altogether, the page shows <b>The ad blocker isn't answering</b>: press <b>Repair internet</b>. It turns the blocker off and puts your normal settings back. Turning it off also always restores your internet settings exactly as they were.</p></div></div>
+  </div></div>
+
+  <div class="pane" id="t-pages"><div class="grid">
+    <div class="glass card"><h3>Threats</h3><p>Every security finding with why it was flagged and where it lives. Filter by how serious it is or by type.</p></div>
+    <div class="glass card"><h3>Speed</h3><p>Tips, live usage, safe cleanup, your drives, power plan and Game Mode.</p></div>
+    <div class="glass card"><h3>Apps</h3><p>Everything running, grouped by program, with CPU and memory updating live.</p></div>
+    <div class="glass card"><h3>Processes</h3><p>Every process with its signature and location. Click a column to sort.</p></div>
+    <div class="glass card"><h3>Network</h3><p>Which programs your computer is talking to, and which ones are listening for connections from outside.</p></div>
+    <div class="glass card"><h3>Startup</h3><p>Everything that starts by itself: startup apps, scheduled tasks, services and more. Turn things off or try without them.</p></div>
+    <div class="glass card"><h3>Privacy</h3><p>Which apps used your camera, microphone and location, and what your browser extensions can read.</p></div>
+    <div class="glass card"><h3>Ad blocker</h3><p>Blocks ads, trackers and dangerous sites for every app, with a live list of what got blocked.</p></div>
+    <div class="glass card"><h3>Am I being watched?</h3><p>One place for the signs of stalkerware and remote spying.</p></div>
+    <div class="glass card"><h3>Installed</h3><p>Every installed program, newest first, with app updates waiting and Uninstall buttons.</p></div>
+    <div class="glass card"><h3>What's using space</h3><p>The biggest folders, files and apps, and quick ways to free space.</p></div>
+    <div class="glass card"><h3>Quarantine</h3><p>Files Watchtower locked away and things it turned off. Everything here can be undone.</p></div>
+    <div class="glass card"><h3>Changes</h3><p>What changed since your last scan: new startup items, new programs, new admin accounts.</p></div>
+    <div class="glass card"><h3>Phone</h3><p>Step-by-step checks for spyware on Android and iPhone until the mobile apps are ready.</p></div>
+    <div class="glass card"><h3>Settings</h3><p>Scheduled scans, notifications, updates, theme (Dark, Light or System) and the tour.</p></div>
+  </div></div>
+
+  <div class="pane" id="t-help">
+    <details class="glass"><summary>I removed or turned off something by mistake</summary><p>Open <b>More › Quarantine</b>. Quarantined files have a <b>Restore</b> button, and startup items, rules and accounts Watchtower turned off have <b>Undo</b>. Files moved to the Recycle Bin or Trash can be put back from there.</p></details>
+    <details class="glass"><summary>Websites stopped loading after I turned on the ad blocker</summary><p>Open <b>Ad blocker</b> and press <b>Repair internet</b> (or <b>Turn off</b>). That puts your normal settings back right away. If only one site broke, use <b>Allow</b> in the Live list instead.</p></details>
+    <details class="glass"><summary>A finding keeps coming back</summary><p>If it's something you trust, press <b>I trust this</b>. If it's something you removed and it returns, something else is putting it back: look on the Startup page for a task or service with a similar name, and run a full Defender scan.</p></details>
+    <details class="glass"><summary>The scan says Windows Update is paused or old</summary><p>Press <b>Open Windows Update</b> and select <b>Check for updates</b>, then restart when it asks. If an update fails again and again, Settings › System › Troubleshoot › Windows Update usually fixes it.</p></details>
+    <details class="glass"><summary>An app update failed</summary><p>Most often the app is still open. Close it completely (check the tray next to the clock) and press <b>Try again</b>. Some apps update themselves and only need to be opened.</p></details>
+    <details class="glass"><summary>Watchtower didn't reopen after updating</summary><p>Give it a minute, then open it from the Start menu or Applications. If it still won't start, download the newest version from this page and install it over the top; your settings are kept.</p></details>
+    <details class="glass"><summary>Does it replace my antivirus?</summary><p>No. It works alongside Microsoft Defender (or your Mac's built-in protection), finds the things antivirus often doesn't show you, like hidden startup items, risky settings and spyware, and explains them. Keep Defender on.</p></details>
+  </div>
+
   <div class="gallery" style="margin-top:26px">
     <figure class="glass"><img src="img/threats.png" alt=""><figcaption>Threats: why each item was flagged, and where it is</figcaption></figure>
     <figure class="glass"><img src="img/speed.png" alt=""><figcaption>Speed: live usage, heavy apps and safe cleanup</figcaption></figure>
@@ -214,8 +306,9 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 const mac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
 if (mac) { const b = document.getElementById('hero-btns'); const m = b.querySelector('[data-os=mac]'), w = b.querySelector('[data-os=win]'); m.classList.add('primary'); w.classList.remove('primary'); b.prepend(m); }
 document.querySelectorAll('.tabs button').forEach((t) => t.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === t));
-  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.pane));
+  const box = t.closest('section');
+  box.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === t));
+  box.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.pane));
 }));
 if (mac) document.querySelector('[data-pane=p-mac]').click();
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
