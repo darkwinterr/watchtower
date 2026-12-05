@@ -39,7 +39,9 @@ Both systems come with good protection built in, but it works differently, and n
 | **Disk encryption** | BitLocker (Pro) or Device Encryption (many Home PCs) | FileVault |
 | **Where most attacks come from** | Windows is the biggest target: malware, fake downloads, hidden startup items, remote-access tools, and "paste this command" (ClickFix) tricks | Fewer viruses, but a growing number of password and crypto-wallet stealers, fake app installers, adware, and the same "paste this into Terminal" tricks |
 
-**What they have in common:** both are good at stopping *known* malware, but neither tells you clearly what starts with your computer, which browser extensions can read every site, who has remote access, whether someone set up spyware on purpose, or what's slowing everything down. Both still let *you* run something harmful if a website tricks you into it.
+**What Windows and Mac protection have in common:** Microsoft Defender and XProtect are both good at stopping *known* malware. But neither one clearly shows you what starts with your computer, which browser extensions can read every site, who has remote access, whether someone set up spyware on purpose, or what's slowing everything down. And both still let you run something harmful if a website tricks you into it.
+
+**Watchtower shows you all of this**, and gives you a button to fix each one.
 
 ## What Watchtower adds on top
 
