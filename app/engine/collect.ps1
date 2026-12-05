@@ -403,7 +403,7 @@ foreach ($bp in @(@{ b = 'Chrome'; k = 'HKLM:\SOFTWARE\Policies\Google\Chrome\Ex
     $v = Get-ItemProperty -LiteralPath $bp.k
     if ($v) { foreach ($pr in $v.PSObject.Properties) { if ($pr.Name -notlike 'PS*') { $out.browserPolicies += [ordered]@{ browser = $bp.b; key = ($bp.k -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' -replace '^HKCU:', 'HKEY_CURRENT_USER'); value = "$($pr.Value)" } } } }
 }
-$out.hosts = @(Get-Content "$env:windir\System32\drivers\etc\hosts" | Where-Object { $_ -match '^\s*[^#\s]' })
+$out.hosts = @(Get-Content "$env:windir\System32\drivers\etc\hosts" | Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object { [string]$_ })
 $is = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 $out.proxy = [ordered]@{ enabled = [bool]$is.ProxyEnable; server = "$($is.ProxyServer)"; autoconfig = "$($is.AutoConfigURL)" }
 
