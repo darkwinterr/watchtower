@@ -1021,6 +1021,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li>3.4.10: Updates download in the background and install in a few seconds, or by themselves when you close Watchtower. Macs now update themselves too, with no dragging into Applications.</li>
     <li>3.4.11: Clean up is now in the More menu, so it's one click away.</li>
     <li>3.4.12: What's using space shows what makes up the system part: the operating system, apps, swap and more, with what you can do about each. Macs measure big home folders much faster.</li>
+    <li>3.4.13: Clean up on Mac can remove local Time Machine snapshots, temporary files and old iPhone updates, and tells you when macOS needs Full Disk Access. Empty items now say so instead of looking missing.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
