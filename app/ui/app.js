@@ -600,12 +600,54 @@ PAGES.privacy = () => {
     </tbody></table></div></div>`;
 };
 
+// Apps with updates waiting (Windows, through winget). Checked once per session when the page opens.
+function updCheck() {
+  if (S.upd && S.upd.checking) return;
+  S.upd = { checking: true, apps: (S.upd && S.upd.apps) || [], state: {} };
+  wt.outdated().then((r) => { S.upd = { checking: false, apps: r && r.ok ? r.apps : [], err: r && !r.ok ? r.msg : '', at: Date.now(), state: {} }; if (S.page === 'installed') softRender(); });
+}
+async function updRun(ids) {
+  for (const id of ids) {
+    if (!S.upd || S.upd.state[id] === 'ok') continue;
+    S.upd.state[id] = 'busy'; softRender();
+    const r = await wt.upgrade(id);
+    S.upd.state[id] = r && r.ok ? 'ok' : 'err'; if (!r || !r.ok) S.upd.errs = { ...(S.upd.errs || {}), [id]: (r && r.msg) || 'That did not work.' };
+    const a = S.upd.apps.find((x) => x.id === id);
+    if (ids.length === 1 || !(r && r.ok)) report(r, a ? a.name + ' updated.' : '');
+    softRender();
+  }
+  if (ids.length > 1) { const ok = ids.filter((id) => S.upd.state[id] === 'ok').length; toast(ok === ids.length ? 'All apps updated.' : `${ok} of ${ids.length} apps updated.`, ok === ids.length ? 'ok' : 'info'); }
+}
+function updCard() {
+  if (isMac()) return '';
+  if (!S.upd) updCheck();
+  const U = S.upd || { checking: true, apps: [], state: {} };
+  const why = 'Old versions of apps are one of the most common ways malware gets onto a PC, so keep them up to date.';
+  if (U.checking) return `<div class="card pad upd"><h2>${ico('rocket')} App updates</h2><div class="faint">Checking which apps have updates waiting…</div></div>`;
+  if (U.err) return `<div class="card pad upd"><h2>${ico('rocket')} App updates<span class="grow"></span><button class="btn sm" data-act="updCheck">Try again</button></h2><div class="faint">${esc(U.err)}</div></div>`;
+  const left = U.apps.filter((a) => U.state[a.id] !== 'ok');
+  if (!left.length) return `<div class="card pad upd"><h2>${ico('rocket')} App updates<span class="grow"></span><button class="btn sm ghost" data-act="updCheck">Check again</button></h2><div class="okline">${U.apps.length ? 'Done. Everything that was waiting is updated.' : 'All your apps are up to date.'}</div></div>`;
+  const working = U.apps.some((a) => U.state[a.id] === 'busy');
+  const rows = U.apps.map((a) => {
+    const st = U.state[a.id];
+    const btn = st === 'busy' ? '<span class="faint">Updating…</span>' : st === 'ok' ? '<span class="tag ok">updated</span>'
+      : `<button class="btn sm" data-act="updOne" data-id="${esc(a.id)}"${working ? ' disabled' : ''}>${st === 'err' ? 'Try again' : 'Update'}</button>`;
+    const err = st === 'err' && U.errs && U.errs[a.id] ? `<div class="faint" style="font-size:12px;margin-top:2px;color:var(--medium)">${esc(U.errs[a.id])}</div>` : '';
+    return `<tr><td><b>${esc(a.name)}</b>${err}</td><td class="faint num">${esc(a.version || 'unknown')}</td><td class="num">${esc(a.available)}</td><td class="r">${btn}</td></tr>`;
+  }).join('');
+  return `<div class="card upd"><div class="pad" style="padding-bottom:6px"><h2>${ico('rocket')} ${left.length} app${left.length === 1 ? ' has an update' : 's have updates'} waiting<span class="grow"></span>
+    <button class="btn sm ghost" data-act="updCheck"${working ? ' disabled' : ''}>Check again</button><button class="btn sm primary" data-act="updAll"${working ? ' disabled' : ''}>Update all</button></h2>
+    <p class="faint" style="margin:2px 0 0;font-size:12.5px">${why} Updates install quietly; Windows may ask for permission for some. Close an app before updating it.</p></div>
+    <div class="scroll"><table class="tbl"><thead><tr><th>App</th><th>You have</th><th>Newest</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
 PAGES.installed = () => {
-  if (!S.res) return head('Installed', 'Programs installed on this PC.') + needScan('installed programs');
+  if (!S.res) return head('Installed', 'Programs installed on this PC.') + updCard() + needScan('installed programs');
   const q = S.f.instQ.toLowerCase();
   const list = S.res.installed.filter((a) => !q || `${a.name} ${a.publisher}`.toLowerCase().includes(q));
   return head('Installed', `${S.res.installed.length} programs · newest first. Anything installed in the last 14 days is marked.`, `<button class="btn" data-act="open" data-w="openApps">Windows Apps settings</button>`) +
-  `<div class="tools"><input class="input" placeholder="Search programs" data-in="instQ" value="${esc(S.f.instQ)}"></div>
+  `${updCard()}
+  <div class="tools"><input class="input" placeholder="Search programs" data-in="instQ" value="${esc(S.f.instQ)}"></div>
   <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Program</th><th>Publisher</th><th>Version</th><th>Installed</th><th class="r">Size</th><th>For</th><th></th></tr></thead><tbody>
   ${list.map((a) => `<tr><td><b>${esc(a.name)}</b> ${a.recent ? '<span class="tag medium">new</span>' : ''}</td><td class="faint ell" style="max-width:220px">${esc(a.publisher || '—')}</td><td class="faint">${esc(a.version || '')}</td>
     <td class="num">${esc(a.installed || '—')}</td><td class="r num">${a.sizeMB ? fmtMB(a.sizeMB) : '—'}</td><td class="faint">${esc(a.scope || '')}</td>
@@ -946,6 +988,9 @@ document.addEventListener('click', async (e) => {
     case 'restore': report(await wt.restore(d.id)); S.q = null; softRender(); break;
     case 'deleteQ': if (await confirmBox(`Delete ${d.n} permanently?`, 'This can\'t be undone.', 'Delete')) { report(await wt.deleteQ(d.id)); S.q = null; softRender(); } break;
     case 'undo': report(await wt.undo(d.id)); S.q = null; softRender(); break;
+    case 'updCheck': updCheck(); softRender(); break;
+    case 'updOne': await updRun([d.id]); break;
+    case 'updAll': if (S.upd && await confirmBox(`Update ${S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').length} apps?`, 'They update one after another, quietly in the background. Save your work in any app on the list first, because it may close while it updates.', 'Update all', false)) await updRun(S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').map((a) => a.id)); break;
     case 'uninstall': if (await confirmBox(isMac() ? `Move ${d.n} to the Trash?` : `Uninstall ${d.n}?`, isMac() ? 'You can put it back from the Trash until you empty it.' : 'Its own uninstaller will open.', isMac() ? 'Move to Trash' : 'Uninstall', false)) report(await wt.uninstall(d.n)); break;
     default: break;
   }

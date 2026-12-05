@@ -23,6 +23,7 @@ if (DEV) app.setPath('userData', path.join(app.getPath('temp'), 'watchtower-dev'
 else if (PORTABLE) app.setPath('userData', path.join(path.dirname(process.execPath), 'Data', 'electron'));
 if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 const engine = require('./engine/engine');
+const updates = require('./engine/updates');
 const bg = require('./background');
 const update = require('./update');
 const installer = WIN && MODE !== 'app' ? require('./installer') : null;
@@ -333,6 +334,13 @@ handle('wt:uninstall', async (name) => {
     await shell.trashItem(a.location); return { ok: true, msg: `Moved ${a.name} to the Trash.` };
   }
   return engine.uninstall(str(name));
+});
+let upgrading = false;
+handle('wt:outdated', () => (DEMO ? { ok: true, apps: DEMO.__outdated || [], at: Date.now() } : updates.outdated()));
+handle('wt:upgrade', async (id) => {
+  if (DEMO) return { ok: true, msg: 'Updated.' };
+  if (upgrading) return { ok: false, msg: 'Another app is still updating. Wait for it to finish.' };
+  upgrading = true; try { return await updates.upgrade(str(id)); } finally { upgrading = false; }
 });
 handle('wt:icon', async (p) => {
   p = str(p);

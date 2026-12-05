@@ -361,3 +361,4 @@ h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
 .tour p b{color:var(--text);font-weight:600}
 .tour .row{display:flex;align-items:center;gap:8px}
 .tour .ghost:empty{display:none}
+.upd{margin-bottom:14px}.upd h2 .btn{margin-left:6px}.okline{color:var(--ok)}
