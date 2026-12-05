@@ -1,0 +1,28 @@
+name: Test
+
+on:
+  push:
+    branches: ['**']
+    paths: ['app/**', 'scripts/**', '.github/workflows/test.yml']
+  workflow_dispatch:
+
+jobs:
+  adblock:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Ad blocker end to end (turn on, block, allow, turn off)
+        env: { WT_SUDO: '1', WT_DATA: '${{ runner.temp }}/adblock-e2e' }
+        run: node scripts/adblock-e2e.js
+      - name: Service log
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/adblock-e2e/adblock/status.json" 2>/dev/null; echo; cat "$RUNNER_TEMP/adblock-e2e/adblock/dnsd.log" 2>/dev/null || true
