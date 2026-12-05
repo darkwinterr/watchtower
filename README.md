@@ -26,6 +26,17 @@ All versions are on the [Releases](https://github.com/darkwinterr/watchtower/rel
 
 ## What it checks
 
+### ✨ Things most antivirus apps don't show you
+
+- **Pasted-command attacks ("ClickFix").** Fake "verify you're human" pages trick people into pasting a command into Win+R, PowerShell or Terminal. Watchtower reads your Run box and shell history and flags hidden, encoded or download-and-run commands. Well-known installers like Homebrew and Scoop are left alone.
+- **Account stealers.** It checks whether **Discord** was modified to steal your login token, and finds scripts that grab **Discord, Roblox, Steam**, browser or crypto-wallet logins and send them to a webhook or Telegram bot. Client mods you installed on purpose, like BetterDiscord or Vencord, are recognised.
+- **Exposed secrets.** It finds password lists, 2FA backup codes, wallet recovery phrases and private keys sitting in your Desktop, Documents or Downloads. It only looks at **file names** and never opens the files.
+- **Changes timeline.** Every scan is compared with the last one. **More › Changes** shows new startup items, extensions, accounts, certificates and apps. You get an alert when a browser extension quietly gains new access after an update, or when a new admin account or root certificate appears.
+
+![Changes](docs/img/changes.png)
+
+### Everything else
+
 - **Threats:** unsigned programs in odd places, remote-access tools, spyware and stalkerware names, hidden scheduled tasks, encoded PowerShell, and files dropped in the last 30 days.
 - **Startup:** everything that starts by itself. On Windows that means Run keys, the Startup folder, scheduled tasks, services and drivers. On Mac it means launch agents, launch daemons, and kernel and system extensions.
 - **Hijacks:** browser and system settings that malware likes to change: IFEO, Winlogon, AppInit, WMI persistence, proxy and DNS, configuration profiles and trusted root certificates.
@@ -118,6 +129,7 @@ Click a finding to see **why** it was flagged and **where it lives**. Then use t
 - **Network:** who each app is talking to, listening ports, firewall rules and remote-access settings.
 - **Privacy:** which apps used your camera, microphone and location, and when (on Mac it links to the right System Settings pages, because macOS keeps that history private).
 - **More › Phone:** step-by-step checks for stalkerware on Android and iPhone.
+- **More › Changes:** what changed between scans.
 - **More › Quarantine:** bring back anything you quarantined or disabled.
 - **More › Installed:** every installed program, with a quick uninstall (Move to Trash on Mac).
 
@@ -132,7 +144,7 @@ Watchtower for **Android and iPhone is coming soon**. Until then, the **Phone** 
 
 ## Privacy
 
-- Everything runs **on your computer**. There are no accounts, no telemetry and no cloud scanning.
+- Everything runs **on your computer**. There are no accounts, no telemetry and no cloud scanning. The pasted-command and account-stealer checks read your Run box, shell history and script files locally, and nothing is uploaded.
 - The only network request is the optional **VirusTotal** lookup, which opens a web page with the file's SHA-256 hash.
 - Scan results are stored only on your machine:
   - Windows: `C:\ProgramData\Watchtower`

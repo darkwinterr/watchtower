@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('wt', {
   win: (cmd) => ipcRenderer.send('wt:win', cmd),
   onMax: on('wt:max'),
   info: inv('wt:info'), settings: inv('wt:settings'), setSettings: inv('wt:setSettings'),
-  last: inv('wt:last'), scan: inv('wt:scan'), cancel: inv('wt:cancel'), onProgress: on('wt:progress'),
+  last: inv('wt:last'), history: inv('wt:history'), scan: inv('wt:scan'), cancel: inv('wt:cancel'), onProgress: on('wt:progress'),
   trust: inv('wt:trust'), disableAuto: inv('wt:disableAuto'), fix: inv('wt:fix'), kill: inv('wt:kill'), quarantineFile: inv('wt:quarantineFile'),
   defender: inv('wt:defender'), onDefender: on('wt:defenderResult'), vt: inv('wt:vt'),
   reveal: inv('wt:reveal'), openDir: inv('wt:openDir'), regedit: inv('wt:regedit'), open: inv('wt:open'),

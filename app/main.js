@@ -124,6 +124,7 @@ handle('wt:setSettings', (patch) => {
   saveSettings(); return settings;
 });
 handle('wt:last', () => DEMO || engine.getLast());
+handle('wt:history', () => (DEMO ? DEMO.__history || [] : engine.getHistory()));
 handle('wt:scan', async (opts = {}) => {
   const deep = typeof opts.deep === 'boolean' ? opts.deep : settings.deep;
   const res = await engine.scan({ deep, trusted: settings.trusted }, (p) => send('wt:progress', p));

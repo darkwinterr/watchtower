@@ -80,6 +80,26 @@ function run(exe, args, timeout = 30000) {
 const STEP_COUNT = (() => { try { return (fs.readFileSync(path.join(HERE, 'collect.ps1'), 'utf8').match(/^\s*P ['"]/gm) || []).length || 30; } catch { return 30; } })();
 let scanChild = null;
 let last = readJson(path.join(DATA, 'last-scan.json'), null);
+const extra = require('./extra');
+const HFILE = path.join(DATA, 'history.json');
+const SEVS = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
+// Extra checks + the change timeline, run after either platform's scanner. Updates scores.
+async function enrich(res, trusted, onProgress) {
+  const prev = readJson(path.join(DATA, 'last-scan.json'), null);
+  let more = []; try { more = await extra.collect(onProgress); } catch { /* best effort */ }
+  let d = { changes: [], findings: [] }; try { d = extra.diff(prev, res); } catch { /* old format */ }
+  const have = new Set(res.findings.map((f) => f.id));
+  for (const f of [...more, ...d.findings]) if (!have.has(f.id)) { have.add(f.id); res.findings.push(f); }
+  rescore(res, trusted);
+  res.findings.sort((a, b) => SEVS[a.sev] - SEVS[b.sev] || a.title.localeCompare(b.title));
+  res.changes = d.changes;
+  if (prev && d.changes.length) {
+    const h = readJson(HFILE, []); h.unshift({ time: new Date().toISOString(), since: prev.meta && prev.meta.time, changes: d.changes.slice(0, 300) });
+    try { writeJson(HFILE, h.slice(0, 60)); } catch { /* read-only */ }
+  }
+  return res;
+}
+const getHistory = () => readJson(HFILE, []);
 let lastRaw = null;
 
 async function scan({ deep = true, trusted = [] } = {}, onProgress = () => {}) {
@@ -89,6 +109,8 @@ async function scan({ deep = true, trusted = [] } = {}, onProgress = () => {}) {
     try {
       const res = await macEngine.collect({ trusted }, onProgress);
       if (scanChild.cancelled) throw new Error('Scan cancelled.');
+      onProgress({ msg: 'Checking for account stealers and pasted-command attacks', pct: 96 });
+      await enrich(res, trusted, (p) => onProgress({ ...p, pct: 97 }));
       res.meta = { time: new Date().toISOString(), deep: true, seconds: Math.round((Date.now() - t0) / 1000) };
       last = res; try { writeJson(path.join(DATA, 'last-scan.json'), res); } catch { /* read-only */ }
       onProgress({ msg: 'Done', pct: 100 });
@@ -116,12 +138,14 @@ async function scan({ deep = true, trusted = [] } = {}, onProgress = () => {}) {
   try { extensions = scanExtensions(); } catch { /* unreadable profiles */ }
   raw.__extensions = extensions;
   onProgress({ msg: 'Analysing what was found', pct: 97 });
-  const res = finish(raw, trusted, { deep, seconds: Math.round((Date.now() - t0) / 1000) });
+  const res = analyze(raw, { extensions: raw.__extensions || [], trusted });
+  onProgress({ msg: 'Checking for account stealers and pasted-command attacks', pct: 98 });
+  await enrich(res, trusted, (p) => onProgress({ ...p, pct: 98 }));
+  finish(raw, res, { deep, seconds: Math.round((Date.now() - t0) / 1000) });
   onProgress({ msg: 'Done', pct: 100 });
   return res;
 }
-function finish(raw, trusted, meta) {
-  const res = analyze(raw, { extensions: raw.__extensions || [], trusted });
+function finish(raw, res, meta) {
   res.meta = { time: new Date().toISOString(), ...meta };
   lastRaw = raw; last = res;
   try { writeJson(path.join(DATA, 'last-raw.json'), raw); writeJson(path.join(DATA, 'last-scan.json'), res); } catch { /* read-only */ }
@@ -139,14 +163,11 @@ function rescore(res, trusted) {
   return res;
 }
 function reanalyze(trusted) {
-  if (MAC) { if (!last) return last; rescore(last, trusted); try { writeJson(path.join(DATA, 'last-scan.json'), last); } catch { /* read-only */ } return last; }
-  if (!lastRaw) lastRaw = readJson(path.join(DATA, 'last-raw.json'), null);
-  if (!lastRaw || !last) return last;
-  const meta = last.meta;
-  const res = analyze(lastRaw, { extensions: lastRaw.__extensions || [], trusted });
-  res.meta = meta; last = res;
-  try { writeJson(path.join(DATA, 'last-scan.json'), res); } catch { /* read-only */ }
-  return res;
+  // Trust only changes flags and scores, so re-score the saved result (keeps the extra checks and timeline).
+  if (!last) return last;
+  rescore(last, trusted);
+  try { writeJson(path.join(DATA, 'last-scan.json'), last); } catch { /* read-only */ }
+  return last;
 }
 const getLast = () => last;
 const findById = (id) => (last && last.findings.find((f) => f.id === id)) || null;
@@ -454,6 +475,6 @@ async function fix(action, findingId) {
 }
 
 module.exports = {
-  MAC, PS, DATA, scan, cancelScan, reanalyze, getLast, findById, startPerf, stopPerf, defenderCheck, sha256, kill, quarantine, quarantineList, restore,
+  MAC, PS, DATA, scan, getHistory, cancelScan, reanalyze, getLast, findById, startPerf, stopPerf, defenderCheck, sha256, kill, quarantine, quarantineList, restore,
   deleteQuarantined, disabledList, undoDisabled, disableAutorun, cleanJunk, regeditJump, uninstall, fix, act, mpCmdRun,
 };

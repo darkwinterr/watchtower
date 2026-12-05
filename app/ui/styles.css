@@ -264,3 +264,16 @@ body.mac .top .scanbtn{margin-right:14px}
 /* demo screenshots: a wallpaper stands in for the desktop behind the glass */
 body.shot{background:linear-gradient(rgba(10,12,18,.55),rgba(10,12,18,.62)),radial-gradient(1200px 700px at 15% 0,#3b4f86,transparent 60%),radial-gradient(1000px 700px at 100% 30%,#5a3f7d,transparent 60%),radial-gradient(900px 600px at 40% 110%,#1f5f6e,transparent 60%),#0d1220}
 .logo{border-radius:22.4%;object-fit:cover;display:block}
+
+/* ------------------------------------------------ changes timeline */
+.chg-card h2{display:flex;align-items:center;gap:8px}
+.chg-area{margin-top:12px}.chg-area h3{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 6px;font-weight:650}
+.chg{display:flex;align-items:center;gap:12px;padding:8px 2px;border-top:1px solid var(--line)}
+.chg .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chg .path{font-family:var(--mono);font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chg>div{flex:1}
+.chg-ic{width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;font-weight:700;background:var(--glass3)}
+.chg.added .chg-ic{background:rgba(95,224,166,.16);color:var(--ok);box-shadow:0 0 12px rgba(95,224,166,.25)}
+.chg.removed .chg-ic{background:rgba(255,190,85,.14);color:var(--medium)}
+.chg.changed .chg-ic{background:rgba(143,184,255,.16);color:var(--low)}
+.lnk{color:var(--text);text-decoration:none;border-bottom:1px dotted var(--faint)}.lnk:hover{border-bottom-color:var(--text)}

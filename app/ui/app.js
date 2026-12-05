@@ -6,7 +6,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SEV = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
 const SEVNAME = { threat: 'Threat', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' };
-const CATNAME = { defender: 'Defender', process: 'Process', autorun: 'Startup', hijack: 'Hijack', wmi: 'WMI', dll: 'DLL', file: 'File', network: 'Network', account: 'Account', cert: 'Certificate', browser: 'Browser', system: 'System', speed: 'Speed', extension: 'Extension', launch: 'Startup', profile: 'Profile' };
+const CATNAME = { defender: 'Defender', process: 'Process', autorun: 'Startup', hijack: 'Hijack', wmi: 'WMI', dll: 'DLL', file: 'File', network: 'Network', account: 'Account', cert: 'Certificate', browser: 'Browser', system: 'System', speed: 'Speed', extension: 'Extension', launch: 'Startup', profile: 'Profile', paste: 'Pasted command', stealer: 'Account stealer', secret: 'Exposed secret' };
 const fmtMB = (mb) => (mb == null ? '—' : mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB');
 const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; };
 const base = (p) => String(p || '').split('\\').pop();
@@ -27,6 +27,7 @@ const I = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
@@ -47,7 +48,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye']];
-const MORE = [['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
+const MORE = [['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -255,7 +256,7 @@ async function startScan(deep) {
   const r = await wt.scan({ deep: deep ?? S.settings.deep });
   S.scanning = false;
   if (!r.ok) { toast(r.msg, r.msg === 'Scan cancelled.' ? 'info' : 'err'); render(); return; }
-  S.res = r.result; render();
+  S.res = r.result; S.timeline = null; render();
   const sec = S.res.findings.filter((f) => !f.trusted && f.cat !== 'speed');
   toast(sec.length ? `Scan finished: ${sec.length} security item(s) to look at.` : 'Scan finished: nothing suspicious found.');
   if (S.settings.autoDefender) checkDefender(sec.filter((f) => f.file && SEV[f.sev] <= 2).map((f) => f.file));
@@ -337,7 +338,7 @@ function liveCells() {
 
 // ------------------------------------------------------------------------------------------------ pages
 PAGES.dashboard = () => {
-  if (S.scanning) return head('Dashboard', 'Watchtower is looking through this PC.') + `<div class="grid">${scanCard()}</div>` + dashLive();
+  if (S.scanning) return head('Dashboard', `Watchtower is looking through this ${PCNAME()}.`) + `<div class="grid">${scanCard()}</div>` + dashLive();
   if (!S.res) {
     return `<div class="grid"><div class="card s12 hero">${LOGO}<div><h1>Let's check this ${PCNAME()}</h1><p>Watchtower looks for spyware, remote-access trojans, hidden startup tricks and anything slowing your ${PCNAME()} down, then shows exactly where each thing lives and how to fix it. Nothing is changed unless you click a fix.</p>
       <div class="split"><button class="btn primary" data-act="scan">${ico('scan')} Run a deep scan</button><button class="btn" data-act="scanQuick">Quick scan</button></div></div></div></div>` + dashLive();
@@ -349,7 +350,7 @@ PAGES.dashboard = () => {
   const sys = r.perf.system || {};
   const top = sec.slice(0, 6);
   const cov = r.coverage || {};
-  return head('Dashboard', `Last scan ${ago(r.meta && r.meta.time)} · ${r.meta && r.meta.deep ? 'deep' : 'quick'} · took ${(r.meta && r.meta.seconds) || r.collectSeconds || '?'}s`,
+  return head('Dashboard', `Last scan ${ago(r.meta && r.meta.time)} · ${r.meta && r.meta.deep ? 'deep' : 'quick'} · took ${(r.meta && r.meta.seconds) || r.collectSeconds || '?'}s${r.changes && r.changes.length ? ` · <a href="#" class="lnk" data-page="changes">${r.changes.length} change${r.changes.length === 1 ? '' : 's'} since the last scan</a>` : ''}`,
     isMac() ? '' : `<button class="btn" data-act="mp" data-k="scan" data-t="quick">${ico('shield')} Defender quick scan</button>`) +
   `<div class="grid row-eq">
     <div class="card pad s3 score">${ring(r.score, 'security')}<div class="verdict">${verdict}</div><div class="pills">${['threat', 'high', 'medium', 'low'].filter((s) => n(s)).map((s) => `<span class="tag ${s}">${n(s)} ${SEVNAME[s].toLowerCase()}</span>`).join('') || '<span class="tag ok">No issues</span>'}</div>
@@ -548,6 +549,19 @@ PAGES.quarantine = () => {
       <div class="acts"><button class="btn sm" data-act="undo" data-id="${x.id}">Undo</button></div></div></div>`).join('') : '<div class="empty"><div class="big">Nothing disabled</div>Startup items, firewall rules and accounts you turn off appear here.</div>'}</div></div></div>`;
 };
 
+const CHG = { added: ['+', 'ok', 'New'], removed: ['−', 'medium', 'Removed'], changed: ['~', 'low', 'Changed'] };
+const changeList = (list) => {
+  const by = {}; for (const c of list) (by[c.area] = by[c.area] || []).push(c);
+  return Object.entries(by).map(([area, items]) => `<div class="chg-area"><h3>${esc(area)} <span class="faint">${items.length}</span></h3>${items.slice(0, 40).map((c) => `<div class="chg ${c.type}"><span class="chg-ic">${CHG[c.type][0]}</span><div style="min-width:0"><div class="t">${esc(c.name)}</div>${c.detail ? `<div class="path">${esc(c.detail)}</div>` : ''}</div><span class="tag">${CHG[c.type][2]}</span></div>`).join('')}${items.length > 40 ? `<div class="faint" style="padding:6px 0">and ${items.length - 40} more</div>` : ''}</div>`).join('');
+};
+PAGES.changes = () => {
+  if (!S.timeline) wt.history().then((h) => { S.timeline = Array.isArray(h) ? h : []; if (S.page === 'changes') softRender(); });
+  const h = S.timeline || [];
+  const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
+  return head('Changes', 'What changed on this ' + PCNAME() + ' between scans: new startup items, extensions, accounts, certificates and apps.') +
+  (!h.length ? `<div class="card"><div class="empty"><div class="big">Nothing to compare yet</div>Watchtower remembers each scan. From your next scan on, anything new or changed shows up here, with an alert when an extension gains new access or a new administrator appears.</div></div>`
+    : h.map((e, i) => `<div class="card pad chg-card" style="margin-bottom:14px"><h2>${ico('clock')} ${i === 0 ? 'Latest scan' : 'Scan'} · ${esc(when(e.time))}<span class="grow"></span><span class="faint" style="font-weight:450;text-transform:none;letter-spacing:0">${e.changes.length} change${e.changes.length === 1 ? '' : 's'}${e.since ? ' since ' + esc(when(e.since)) : ''}</span></h2>${changeList(e.changes)}</div>`).join(''));
+};
 PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming soon. Until then, these checks find almost all phone spyware (stalkerware).') +
   `<div class="grid"><div class="card s12 pad" style="display:flex;align-items:center;gap:22px;padding:22px 28px">${LOGO.replace('class="logo"', 'class="logo" style="width:58px;height:58px"')}<div><h1 style="font-size:21px">Watchtower mobile <span class="tag" style="vertical-align:middle">Coming soon</span></h1><p style="margin:0">A phone app that checks Android and iPhone for stalkerware, risky profiles and apps that track you is on the way. Follow the GitHub page to hear when it ships.</p></div></div></div>` +
   `<div class="grid row-eq"><div class="card pad s6 prose"><h2>${ico('phone')} Android</h2><div class="fill">
@@ -567,7 +581,12 @@ PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming s
 PAGES.adblock = () => head('Ad-blocker', '') + `<div class="card soonbox">${LOGO}<h1 style="margin:0 0 6px">Coming soon</h1><p class="sub" style="max-width:520px;margin:0 auto">A system-wide blocker for ads, trackers and known malware sites, built into Watchtower. It isn't ready yet.</p></div>`;
 
 PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
-  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.0</h3><ul>
+  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.1</h3><ul>
+    <li><b>Pasted-command check.</b> Finds the "paste this into Win+R / Terminal to verify you're human" attack in your Run box and shell history.</li>
+    <li><b>Account-stealer check.</b> Spots a Discord client that was modified to steal your login, and scripts that send Discord, Roblox, Steam, browser or wallet logins to a webhook or Telegram bot.</li>
+    <li><b>Exposed secrets.</b> Finds password lists, recovery phrases, backup codes and private keys left in Desktop, Documents and Downloads (by file name only).</li>
+    <li><b>Changes timeline.</b> More › Changes shows what changed between scans, and warns when an extension gains new access or a new admin or root certificate appears.</li>
+  </ul><h3>Version 3.0</h3><ul>
     <li>Watchtower now runs on macOS too: launch agents and daemons, kernel and system extensions, Gatekeeper, SIP, FileVault, firewall, profiles, code signatures and browser extensions.</li>
     <li>A new glass installer with update and repair, and a proper uninstaller in Windows Settings.</li>
     <li>A new engine written in JavaScript and PowerShell. Python is no longer needed, and the scanner always starts Windows PowerShell by its full path, so stale PATH entries can't break it.</li>
