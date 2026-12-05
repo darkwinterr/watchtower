@@ -207,7 +207,7 @@ body:not(.noglow) .bar i{box-shadow:0 0 10px rgba(255,255,255,.35)}
 .nm .ph-ico{background:var(--glass3)}
 .nm .ell{max-width:260px}
 .rowacts{display:flex;gap:4px;justify-content:flex-end;opacity:.0;transition:opacity .15s}
-tr:hover .rowacts,.find:hover .rowacts{opacity:1}
+tr:hover .rowacts,.find:hover .rowacts,.sprow:hover .rowacts,.rowacts:focus-within{opacity:1}
 
 /* stat tiles */
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
@@ -381,3 +381,9 @@ h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
 .clrow .grow span{font-size:12.5px;color:var(--dim)}.clrow .warnline{color:var(--medium)!important}.clrow>b{flex:none;min-width:70px;text-align:right}
 .clrow.off{cursor:default;opacity:.65}
 .clresult{text-align:center}.clresult h1{margin:6px 0 14px}.clresult .clres{max-width:560px;margin:0 auto;text-align:left}
+
+/* What's using space: the system breakdown */
+.sysrow { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.sysrow:first-of-type { border-top: 0; }
+.sysrow .sysname { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.sysrow .spbar { margin-bottom: 5px; }

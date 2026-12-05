@@ -714,6 +714,50 @@ const trashable = (p, isFile) => {
   if (/^(appdata|library)$/.test(first)) return !!isFile;
   return !(parts.length === 1 && /^(desktop|documents|downloads|pictures|music|videos|movies|onedrive|applications|\.trash)$/.test(first));
 };
+// What makes up the "system" part of the drive bar: label, what it is, and what (if anything) can be done about it.
+const SYSPARTS = {
+  mac: {
+    macos: ['macOS itself', 'The operating system. It\'s sealed and protected, so it can\'t be made smaller.'],
+    apps: ['Apps', 'Everything in your Applications folder. Remove apps you don\'t use from the Installed page.', 'installed'],
+    library: ['Shared app data', 'Support files, plug-ins, fonts and drivers that apps put in /Library for everyone on this Mac. Removing an app with its own uninstaller removes its part.', 'reveal'],
+    vm: ['Memory swap and sleep image', 'macOS moves memory here when the RAM is full. It shrinks again after a restart.'],
+    brew: ['Homebrew', 'Command-line tools you installed. Running "brew cleanup" in Terminal removes old versions.'],
+    shared: ['Shared folder', 'Files in /Users/Shared, used by every account on this Mac.', 'reveal'],
+    other: ['Other system data', 'Caches, logs, Time Machine snapshots, other users\' files and space macOS keeps for itself. A lot of it is "purgeable": macOS frees it on its own when the disk gets full. Restarting and Clean up both shrink it.', 'clean'],
+  },
+  win: {
+    windows: ['Windows itself', 'Includes old update files Windows keeps so updates can be undone. Storage settings › Cleanup recommendations can remove them.', 'storage'],
+    programs: ['Programs', 'Everything in Program Files, including games installed there. Uninstall what you don\'t use from the Installed page.', 'installed'],
+    programdata: ['Shared app data (ProgramData)', 'Data programs keep for every user: game launchers, antivirus updates, drivers. Uninstalling a program removes its part.', 'reveal'],
+    winold: ['Previous Windows (Windows.old)', 'Kept after a big Windows update so you can go back. Once everything works, remove it in Storage settings › Temporary files.', 'storage'],
+    pagefile: ['Page file', 'Windows moves memory here when the RAM is full and sizes it by itself. Best left alone.'],
+    hiberfil: ['Hibernation file', 'Holds memory for hibernation and Fast Startup. If you never hibernate, running "powercfg /h off" in an admin terminal removes it.'],
+    other: ['Other', 'System Restore points, other user accounts, and files programs keep outside these folders.', 'storage'],
+  },
+};
+function sysBreakdown(D, rest) {
+  const list = (D.system || []).filter((x) => x.bytes > 0);
+  if (!list.length) return '';
+  const defs = isMac() ? SYSPARTS.mac : SYSPARTS.win;
+  const known = list.reduce((t, x) => t + x.bytes, 0);
+  const rows = list.filter((x) => defs[x.id]).map((x) => ({ ...x, def: defs[x.id] }));
+  if (rest - known > 1073741824) rows.push({ id: 'other', bytes: rest - known, def: list.some((x) => x.partial) ? [defs.other[0], defs.other[1] + ' Also includes the part of the folders marked "at least" that took too long to measure.', defs.other[2]] : defs.other });
+  rows.sort((a, b) => b.bytes - a.bytes);
+  const max = Math.max(...rows.map((r) => r.bytes), 1);
+  const snaps = (D.system || []).find((x) => x.id === 'snapshots');
+  const btn = (r) => {
+    const k = r.def[2];
+    if (k === 'installed') return '<button class="btn sm" data-page="installed">Installed apps</button>';
+    if (k === 'reveal' && r.path) return `<button class="btn sm" data-act="spReveal" data-p="${esc(r.path)}">Show</button>`;
+    if (k === 'clean') return '<button class="btn sm" data-act="clean">Clean up…</button>';
+    if (k === 'storage' || (k === 'clean' && !isMac())) return `<button class="btn sm" data-act="open" data-w="openStorage">Storage settings</button>`;
+    return '';
+  };
+  return `<div class="grid"><div class="card pad s12"><h2>${ico('apps')} What's in ${isMac() ? 'macOS, apps and system data' : 'Windows, programs and system files'}<span class="grow"></span><span class="sub num">${GB(rest)}</span></h2>
+    ${rows.map((r) => `<div class="sysrow"><div class="grow"><div class="sysname"><b>${esc(r.def[0])}</b><span class="num">${r.partial ? 'at least ' : ''}${GB(r.bytes)}</span></div>
+      <div class="spbar"><i style="width:${Math.max(1, (r.bytes / max) * 100)}%"></i></div><div class="faint" style="font-size:12.5px">${esc(r.def[1])}${r.id === 'other' && snaps ? ` Right now there ${snaps.count === 1 ? 'is 1 Time Machine snapshot' : `are ${snaps.count} Time Machine snapshots`}.` : ''}</div></div><div class="sysacts">${btn(r)}</div></div>`).join('')}
+    <p class="faint" style="margin:10px 0 0;font-size:12.5px">Sizes are measured the way ${isMac() ? 'Finder' : 'File Explorer'} does. Files shared between folders can be counted twice, so the rows can add up to a little more than the total.</p></div></div>`;
+}
 function spaceLoad() {
   if (S.space && S.space.loading) return;
   S.space = { loading: true, open: (S.space && S.space.open) || new Set(), started: Date.now() };
@@ -734,7 +778,7 @@ PAGES.space = () => {
   const P = S.space; const D = P.data;
   const right = `<button class="btn" data-act="open" data-w="openStorage">${isMac() ? 'Storage settings' : 'Windows Storage settings'}</button><button class="btn" data-act="spRefresh"${P.loading ? ' disabled' : ''}>Measure again</button>`;
   const top = head("What's using space", `Where the space on ${isMac() ? 'your Mac' : 'this PC'} goes, biggest first. Open any folder to look inside, and move what you don't need to the ${TRASHNAME()}.`, right);
-  if (P.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring your folders…</div>This takes up to a minute. Nothing is changed or deleted.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
+  if (P.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring your folders…</div>This takes a minute or two. Nothing is changed or deleted.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
   if (!D) return top + `<div class="card pad"><div class="empty">${esc(P.err || 'Couldn\'t measure the folders.')}<div style="margin-top:14px"><button class="btn primary" data-act="spRefresh">Try again</button></div></div></div>`;
   const dv = D.drive || {}; const used = dv.size ? dv.size - dv.free : 0; const mine = D.root.bytes; const rest = Math.max(0, used - mine);
   const pct = (b) => (dv.size ? (b / dv.size) * 100 : 0);
@@ -744,8 +788,9 @@ PAGES.space = () => {
   return top + `<div class="grid"><div class="card pad s12"><h2>${ico('folder')} ${esc(dv.name || 'Disk')}<span class="grow"></span><span class="sub num">${GB(dv.free || 0)} free of ${GB(dv.size || 0)}</span></h2>
       <div class="spdrive"><i class="mine" style="width:${pct(mine)}%"></i><i class="rest" style="width:${pct(rest)}%"></i></div>
       <div class="legend splegend"><i class="mine"></i>Your files ${GB(mine)} <i class="rest"></i>${isMac() ? 'macOS, apps and system data' : 'Windows, programs and system files'} ${GB(rest)} <i class="free"></i>Free ${GB(dv.free || 0)}</div>
-      ${D.partial ? '<p class="faint" style="margin:8px 0 0;font-size:12.5px">Some folders were too big to finish measuring in a minute, so a few sizes are lower than they really are.</p>' : ''}
+      ${D.partial ? '<p class="faint" style="margin:8px 0 0;font-size:12.5px">Some folders took too long to measure, so a few sizes are lower than they really are.</p>' : ''}
       ${D.root.cloud > 1073741824 ? `<p class="faint" style="margin:8px 0 0;font-size:12.5px">${GB(D.root.cloud)} of online-only files aren't counted: they're in the cloud and take no space here.</p>` : ''}</div></div>
+  ${sysBreakdown(D, rest)}
   <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('folder')} Biggest folders in your home folder</h2></div><div class="sptree">${spaceRows(D.root, 0, max)}</div></div>
     <div class="card pad s5"><h2>${ico('check')} Quick wins</h2>
       <div class="chk">${sevDot(D.recycle > 1073741824 ? 'low' : 'ok')}<div class="grow"><div>${TRASHNAME()}</div><div class="faint" style="font-size:12.5px">Deleted files still use space until it's emptied.</div></div><span class="d num">${GB(D.recycle || 0)}</span>${D.recycle > 0 ? `<button class="btn sm" data-act="spEmpty">Empty</button>` : ''}</div>
