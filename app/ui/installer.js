@@ -67,3 +67,10 @@
   // dev screenshots only
   window.__shot = (p) => { if (p === 'work') { show('s-work'); $('arc').style.strokeDashoffset = String(402 * 0.38); $('pct').textContent = '62%'; $('msg').textContent = 'Copying files (212 of 341)'; [...$('steps').children].forEach((el, i) => { el.className = i < 1 ? 'ok' : i === 1 ? 'on' : ''; }); } if (p === 'done') { $('d-row').innerHTML = '<button class="btn primary">Open Watchtower</button><button class="btn">Close</button>'; show('s-done'); } };
 })();
+// Keyboard: Enter presses the main button on the current screen, Escape closes (not while working).
+document.addEventListener('keydown', (e) => {
+  const stage = [...document.querySelectorAll('.stage')].find((s) => !s.classList.contains('hide'));
+  if (!stage) return;
+  if (e.key === 'Enter') { const b = stage.querySelector('.btn.primary'); if (b) { e.preventDefault(); b.click(); } }
+  if (e.key === 'Escape' && stage.id !== 's-work') wt.win('close');
+});
