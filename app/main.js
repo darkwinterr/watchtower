@@ -121,7 +121,7 @@ function devShots(dir) {
     fs.mkdirSync(dir, { recursive: true }); await wait(3500);
     const pages = (process.env.WT_PAGES || 'dashboard').split(',');
     for (const p of pages) {
-      if (MODE === 'app') await win.webContents.executeJavaScript(`(S.page='${p}', render(), $('#main').scrollTop=0)`).catch(() => {});
+      if (MODE === 'app') await win.webContents.executeJavaScript(`(S.page='${p}', render(), $('#main').scrollTop=${+process.env.WT_SCROLL || 0})`).catch(() => {});
       else { await win.webContents.executeJavaScript("document.body.classList.add('shot')").catch(() => {}); if (p !== 'welcome') await win.webContents.executeJavaScript(`window.__shot && window.__shot('${p}')`).catch(() => {}); }
       await wait(1800);
       fs.writeFileSync(path.join(dir, p + '.png'), (await win.webContents.capturePage()).toPNG());
@@ -178,6 +178,41 @@ handle('wt:installUpdate', async () => {
   } catch { shell.openPath(file); return { ok: true, msg: 'Opened the new installer. Click Update to finish.' }; }
   setTimeout(() => app.quit(), 400);
   return { ok: true, msg: 'Installing the update. Watchtower will reopen in a moment.' };
+});
+
+// ad blocker (app/adblock): a DNS filter for the whole computer, run in the background by the system
+const adblock = require('./adblock/system');
+const { CATEGORIES: AB_CATS, UPSTREAMS: AB_UP } = require('./adblock/lists');
+function abBlocker() {
+  if (PORTABLE) return 'The ad blocker needs the installed version: it keeps running in the background, so it can\'t live on a USB stick.';
+  if (DEV && !DEMO) return 'Not available in development builds.';
+  if (MAC && !process.execPath.startsWith('/Applications/')) return 'Move Watchtower into your Applications folder first, then open it from there.';
+  return '';
+}
+const domainOk = (d) => /^(\*\.)?([a-z0-9-]{1,63}\.)+[a-z0-9-]{2,63}$/i.test(d) && d.length <= 253;
+handle('wt:ab:status', async () => {
+  if (DEMO && DEMO.__adblock) return { ...DEMO.__adblock.status, blocker: '', cats: AB_CATS.map(({ id, name, desc }) => ({ id, name, desc })), ups: AB_UP.map(({ id, name, desc }) => ({ id, name, desc })) };
+  const s = await adblock.status();
+  return { ...s, blocker: abBlocker(), cats: AB_CATS.map(({ id, name, desc }) => ({ id, name, desc })), ups: AB_UP.map(({ id, name, desc }) => ({ id, name, desc })) };
+});
+handle('wt:ab:data', () => {
+  if (DEMO && DEMO.__adblock) return { stats: DEMO.__adblock.stats, log: DEMO.__adblock.log };
+  return { stats: adblock.stats(), log: adblock.log().slice(-150) };
+});
+handle('wt:ab:enable', async () => {
+  const why = abBlocker(); if (why) return { ok: false, msg: why };
+  return adblock.enable({ exe: process.execPath, script: path.join(__dirname, 'adblock', 'dnsd.js') });
+});
+handle('wt:ab:disable', () => adblock.disable());
+handle('wt:ab:reset', () => { adblock.resetStats(); return { ok: true, msg: 'Counters cleared.' }; });
+handle('wt:ab:config', (patch = {}) => {
+  const c = adblock.getConfig(); const out = {};
+  if (patch.categories && typeof patch.categories === 'object') out.categories = { ...c.categories, ...Object.fromEntries(Object.entries(patch.categories).filter(([k, v]) => AB_CATS.some((x) => x.id === k) && typeof v === 'boolean')) };
+  if (['strict', 'balanced'].includes(patch.level)) out.level = patch.level;
+  if (AB_UP.some((u) => u.id === patch.upstream)) out.upstream = patch.upstream;
+  if (typeof patch.pausedUntil === 'number') out.pausedUntil = Math.max(0, Math.min(patch.pausedUntil, Date.now() + 24 * 3600e3));
+  for (const k of ['allow', 'block']) if (Array.isArray(patch[k])) out[k] = [...new Set(patch[k].map((d) => String(d).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(domainOk))].slice(0, 2000);
+  return { ok: true, config: adblock.setConfig(out) };
 });
 
 // "try without it for one restart"

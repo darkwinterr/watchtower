@@ -93,6 +93,9 @@ async function install({ desktop = true, desktopDir }, say) {
   const deskLnk = path.join(desktopDir, 'Watchtower.lnk');
   if (desktop) await shortcut(deskLnk, exe); else fs.rmSync(deskLnk, { force: true });
 
+  // The ad blocker's background service was stopped with the old files; start it again from the new ones.
+  await run(path.join(SYS32, 'schtasks.exe'), ['/Run', '/TN', 'Watchtower\\Ad blocker']);
+
   say(95, 'Cleaning up older versions');
   fs.rmSync(OLD_START_LNK, { force: true });
   if (exists(OLD_USER)) { try { await rmrf(OLD_USER); } catch { /* not important */ } }
@@ -105,6 +108,8 @@ async function uninstall({ removeData = false, desktopDir }, say) {
   const ip = await regGet(KEY, 'InstallPath');
   const target = ip || here;
   if (!/\\Watchtower$/i.test(target)) throw new Error('Unexpected install folder: ' + target);
+  say(5, 'Turning off the ad blocker and restoring DNS settings');
+  try { if (require('./adblock/system').getConfig().enabled) await require('./adblock/system').disable(); } catch { /* not set up */ }
   say(10, 'Closing Watchtower');
   await stopIn([target]);
   say(35, 'Removing shortcuts');

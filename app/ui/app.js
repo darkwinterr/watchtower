@@ -47,8 +47,8 @@ const S = {
 const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
-  ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye']];
-const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], ['adblock', 'Ad-blocker', 'block', true], '-',
+  ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye'], ['adblock', 'Ad blocker', 'block']];
+const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -613,10 +613,108 @@ PAGES.phone = () => head('Phone', 'Watchtower for Android and iPhone is coming s
     <h3>5. Keep it updated</h3><p>Settings › General › Software Update. Updates close the holes commercial spyware uses.</p></div></div></div>
   <div class="grid"><div class="card pad s12 prose"><h3>If you think someone is tracking you</h3><p>Removing stalkerware can alert the person who installed it. If your safety could be at risk, talk to a domestic-abuse support service first (for example the Coalition Against Stalkerware lists helplines at stopstalkerware.org), and keep evidence such as screenshots before deleting anything.</p></div></div>`;
 
-PAGES.adblock = () => head('Ad-blocker', '') + `<div class="card soonbox">${LOGO}<h1 style="margin:0 0 6px">Coming soon</h1><p class="sub" style="max-width:520px;margin:0 auto">A system-wide blocker for ads, trackers and known malware sites, built into Watchtower. It isn't ready yet.</p></div>`;
+// ------------------------------------------------------------------------------------------------ ad blocker
+// Loaded when the page opens and refreshed every 2 seconds while it's on screen.
+async function abLoad() {
+  const [st, data] = await Promise.all([wt.ab.status(), wt.ab.data()]);
+  S.ab = { ...(S.ab || {}), st, data, at: Date.now() };
+}
+let abTimer = null;
+function abWatch() {
+  clearInterval(abTimer);
+  if (S.page !== 'adblock') return;
+  abTimer = setInterval(async () => {
+    if (S.page !== 'adblock') { clearInterval(abTimer); return; }
+    await abLoad();
+    if (S.page === 'adblock' && !(document.activeElement && document.activeElement.matches('input'))) softRender();
+  }, 2000);
+}
+const nfmt = (n) => (n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString());
+const CATCOL = { ads: 'var(--low)', threats: 'var(--high)', telemetry: 'var(--c-ram)', gambling: 'var(--medium)', adult: 'var(--c-net)', user: 'var(--dim)' };
+const CATSHORT = { ads: 'Ad / tracker', threats: 'Malware / scam', telemetry: 'Telemetry', gambling: 'Gambling', adult: 'Adult', user: 'Your block list' };
+
+function abToday(stats) {
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  let t = 0; let b = 0; for (const [h, v] of Object.entries((stats && stats.hours) || {})) if (+h >= day.getTime()) { t += v[0]; b += v[1]; }
+  return { t, b };
+}
+function abChart(stats) {
+  const now = Math.floor(Date.now() / 3600e3) * 3600e3; const hrs = [];
+  for (let i = 23; i >= 0; i--) { const h = now - i * 3600e3; const v = ((stats && stats.hours) || {})[h] || [0, 0]; hrs.push([h, v[0], v[1]]); }
+  const max = Math.max(1, ...hrs.map((x) => x[1]));
+  return `<div class="abchart">${hrs.map(([h, t, b]) => `<div class="col" title="${new Date(h).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: ${b} blocked of ${t}"><i class="all" style="height:${(t / max) * 100}%"></i><i class="blk" style="height:${(b / max) * 100}%"></i></div>`).join('')}</div>
+    <div class="abaxis"><span>24 h ago</span><span>12 h</span><span>now</span></div>`;
+}
+
+// Shown before it's turned on: an honest comparison with browser ad-block extensions.
+function abCompare() {
+  const Y = '<span class="yes">✓</span>'; const N = '<span class="no">✕</span>'; const P = '<span class="part">some</span>';
+  const rows = [['Every browser at once', Y, 'one browser'], ['Apps and games (Discord, Spotify, Windows, game launchers)', Y, N], ['Malware, phishing and scam sites', Y, P],
+    ['Spyware calling home', Y, N], ['Encrypted DNS, so your internet provider cannot see which sites you visit', Y, N], ['Slows pages or the browser down', N, 'can'],
+    ['Allow a broken site in one click, from a live list', Y, P], ['YouTube video ads and the empty boxes ads leave', N, Y]];
+  return `<div class="card pad s8"><h2>${ico('star')} Compared with a browser ad-block extension</h2><table class="abcmp"><thead><tr><th></th><th>Watchtower</th><th>Browser extension</th></tr></thead>
+    <tbody>${rows.map(([a, w, b]) => `<tr><td>${a}</td><td>${w}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+    <p class="faint" style="margin:12px 0 0;font-size:12.5px">They work well together: for YouTube, keep uBlock Origin in your browser and let Watchtower handle everything else.</p></div>`;
+}
+
+PAGES.adblock = () => {
+  const A = S.ab; if (!A) { abLoad().then(() => { if (S.page === 'adblock') softRender(); }); return head('Ad blocker', '') + '<div class="card pad"><div class="empty">Loading…</div></div>'; }
+  abWatch();
+  const { st, data } = A; const cfg = st.config || {}; const stats = data.stats || {}; const today = abToday(stats);
+  const paused = st.paused && st.paused > Date.now();
+  const broken = st.enabled && !st.answering && !st.blocker;
+  const sw = (on, attrs) => `<div class="sw ${on ? 'on' : ''}" ${attrs}></div>`;
+  const seg = (act, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
+
+  let hero;
+  if (!st.enabled) {
+    hero = `<div class="card s12 abhero">${ico('block', 'i big')}<div class="grow"><h1>Block ads, trackers and scams on this whole ${PCNAME()}</h1>
+      <p>Works in every browser and every app at once: Chrome, Edge, Firefox, Safari, Discord, Spotify, games and Windows itself. It also stops fake login pages, scam shops and malware sites before they load. Nothing to install in your browser, and pages get faster instead of slower.</p>
+      ${st.blocker ? `<p class="warnline">${esc(st.blocker)}</p>` : ''}
+      <div class="split"><button class="btn primary" data-act="abOn"${st.blocker ? ' disabled' : ''}>${ico('shield')} Turn on</button><span class="faint">${isMac() ? 'macOS will ask for your password once.' : 'Takes about 10 seconds the first time while the block lists download.'}</span></div></div></div>`;
+  } else if (broken) {
+    hero = `<div class="card s12 abhero bad">${ico('x', 'i big')}<div class="grow"><h1>The ad blocker isn't answering</h1><p>Websites may not load until it's fixed. Repair turns the blocker off and puts your normal DNS settings back; you can turn it on again afterwards.</p>
+      ${st.service && st.service.error ? `<p class="mono faint">${esc(st.service.error)}</p>` : ''}<div class="split"><button class="btn primary" data-act="abOff">Repair internet</button></div></div></div>`;
+  } else {
+    const pct = today.t ? Math.round((today.b / today.t) * 100) : 0;
+    hero = `<div class="card s12 abhero ${paused ? 'paused' : 'on'}">${ico(paused ? 'clock' : 'shield', 'i big')}<div class="grow"><h1>${paused ? `Paused until ${new Date(st.paused).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Ad blocker is on'}</h1>
+      <p>${paused ? 'Everything loads normally until then.' : `Protecting every browser and app on this ${PCNAME()}. ${nfmt((st.service && st.service.domains) || 0)} ad, tracker and scam domains on the block list.`}</p>
+      <div class="split">${paused ? '<button class="btn primary" data-act="abResume">Resume now</button>' : '<button class="btn" data-act="abPause" data-m="5">Pause 5 min</button><button class="btn" data-act="abPause" data-m="60">Pause 1 hour</button>'}<button class="btn danger" data-act="abOff">Turn off</button></div></div>
+      <div class="abkpis"><div><b>${nfmt(today.b)}</b><span>blocked today</span></div><div><b>${pct}%</b><span>of all requests</span></div><div><b>${nfmt(stats.blocked || 0)}</b><span>blocked in total</span></div></div></div>`;
+  }
+
+  const cats = st.cats.map((c) => `<div class="set"><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span>${c.id === 'ads' && cfg.categories && cfg.categories.ads ? `<div style="margin-top:8px">${seg('abLevel', cfg.level || 'strict', [['strict', 'Strict'], ['balanced', 'Balanced']])}</div>` : ''}</div>${sw(cfg.categories && cfg.categories[c.id], `data-act="abCat" data-id="${c.id}"`)}</div>`).join('');
+  const log = (data.log || []).slice().reverse().filter((x) => (S.abAll ? true : x[2]));
+  const allow = new Set(cfg.allow || []);
+  const logHtml = log.length ? log.slice(0, 80).map(([t, d, c]) => `<div class="abrow"><span class="t faint">${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+      <span class="d mono ell" title="${esc(d)}">${esc(d)}</span>${c ? `<span class="tag" style="color:${CATCOL[c] || 'var(--dim)'}">${CATSHORT[c] || esc(c)}</span>` : '<span class="tag ok">allowed</span>'}
+      ${c && c !== 'user' && !allow.has(d) ? `<button class="btn sm" data-act="abAllow" data-d="${esc(d)}" title="Let this domain through from now on">Allow</button>` : c === '' ? `<button class="btn sm ghost" data-act="abBlock" data-d="${esc(d)}" title="Block this domain from now on">Block</button>` : ''}</div>`).join('')
+    : `<div class="empty">${st.enabled ? (S.abAll ? 'No requests yet.' : 'Nothing blocked yet. Open a website and watch this list.') : 'Turn the blocker on to see what gets blocked, live.'}</div>`;
+  const top = Object.entries(stats.top || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxTop = top.length ? top[0][1] : 1;
+  const listEdit = (k, title, hint) => `<div class="pad" style="padding-bottom:4px"><h2>${title}</h2><div class="split" style="margin-bottom:8px"><input class="input" style="flex:1;min-width:0" data-abadd="${k}" placeholder="${hint}"><button class="btn sm" data-act="abAdd" data-k="${k}">Add</button></div>
+    ${(cfg[k] || []).length ? `<div class="chips">${cfg[k].map((d) => `<span class="chip">${esc(d)}<button class="x" data-act="abRemove" data-k="${k}" data-d="${esc(d)}" title="Remove">×</button></span>`).join('')}</div>` : `<div class="faint" style="font-size:12.5px">${k === 'allow' ? 'Sites you allow are never blocked. Use "Allow" in the live list if a site breaks.' : 'Add any site you want blocked everywhere, like a distracting game or social site.'}</div>`}</div>`;
+
+  return head('Ad blocker', 'Blocks ads, trackers and dangerous sites for every app on this computer, before they load.') + `<div class="grid">${hero}</div>
+  <div class="grid row-eq">
+    ${!stats.total && !st.enabled ? abCompare() : `<div class="card pad s8"><h2>${ico('clock')} Last 24 hours<span class="grow"></span><span class="legend"><i class="all"></i>requests <i class="blk"></i>blocked</span></h2>${abChart(stats)}
+      <div class="abtop">${top.length ? top.map(([d, n]) => `<div class="r"><span class="mono ell">${esc(d)}</span><div class="bar"><i style="width:${(n / maxTop) * 100}%"></i></div><b>${nfmt(n)}</b></div>`).join('') : '<div class="faint">The most-blocked domains show here.</div>'}</div></div>`}
+    <div class="card pad s4"><h2>${ico('shield')} What to block</h2>${cats}
+      <div class="set"><div class="grow"><b>Encrypted DNS</b><span>Everything that isn't blocked is looked up over HTTPS, so your internet provider can't see or change which sites you visit.</span>
+        <div style="margin-top:8px">${seg('abUp', cfg.upstream || 'quad9', st.ups.map((u) => [u.id, u.name]))}</div></div></div></div>
+  </div>
+  <div class="grid row-eq">
+    <div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('list')} Live<span class="grow"></span>${seg('abShow', S.abAll ? 'all' : 'blocked', [['blocked', 'Blocked'], ['all', 'Everything']])}</h2></div><div class="ablog">${logHtml}</div></div>
+    <div class="card s5">${listEdit('allow', 'Always allow', 'example.com')}${listEdit('block', 'Always block', 'example.com')}
+      <div class="pad faint" style="font-size:12.5px;border-top:1px solid var(--line)"><b style="color:var(--text)">Good to know.</b> It can't remove ads that come from the same server as the video, like YouTube's, or hide the empty boxes ads leave behind; for those, also use uBlock Origin in your browser. Firefox's and iCloud Private Relay's own encrypted DNS are switched off automatically so nothing slips past. A VPN may use its own DNS and skip the blocker while it's connected.
+      ${st.enabled ? `<div style="margin-top:10px"><button class="btn sm" data-act="abReset">Clear counters</button></div>` : ''}</div></div>
+  </div>`;
+};
 
 PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || '')}`) +
-  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.3</h3><ul>
+  `<div class="grid"><div class="card pad s8 prose"><h3>Version 3.4</h3><ul>
+    <li><b>Ad blocker for the whole computer.</b> Blocks ads, trackers, malware, phishing and scam sites in every browser and app at once, including Discord, Spotify, games and Windows itself. Strict or Balanced, optional telemetry, gambling and adult blocking, encrypted DNS, a live list with one-click Allow, and your own allow and block lists.</li>
+  </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
     <li><b>Updates in one click.</b> Watchtower tells you when a new version is out and installs it for you.</li>
@@ -745,6 +843,30 @@ document.addEventListener('click', async (e) => {
     }
     case 'sched': return setSchedule(d.v, S.settings.autoScanTime);
     case 'theme': S.settings = await wt.setSettings({ theme: d.v }); applySettings(); return softRender();
+    case 'abOn': { const r = report(await busy(a, () => wt.ab.enable())); await abLoad(); softRender(); if (r && r.ok) abWatch(); break; }
+    case 'abOff': {
+      if (S.ab && S.ab.st.answering && !(await confirmBox('Turn off the ad blocker?', 'Ads, trackers and scam sites will load again everywhere. Your previous DNS settings are put back.', 'Turn off'))) break;
+      report(await busy(a, () => wt.ab.disable())); await abLoad(); softRender(); break;
+    }
+    case 'abPause': await wt.ab.config({ pausedUntil: Date.now() + +d.m * 60e3 }); toast(`Paused for ${+d.m >= 60 ? '1 hour' : d.m + ' minutes'}. Ads load normally until then.`, 'info'); await abLoad(); softRender(); break;
+    case 'abResume': await wt.ab.config({ pausedUntil: 0 }); toast('Blocking again.'); await abLoad(); softRender(); break;
+    case 'abCat': { const c = S.ab.st.config; const on = !(c.categories && c.categories[d.id]); await wt.ab.config({ categories: { [d.id]: on } }); if (on && S.ab.st.enabled) toast('Downloading that list. It takes effect in a few seconds.', 'info'); await abLoad(); softRender(); break; }
+    case 'abLevel': await wt.ab.config({ level: d.v }); toast(d.v === 'strict' ? "Strict: Google's own ad servers are blocked too." : 'Balanced: links in ads and marketing emails keep working.', 'info'); await abLoad(); softRender(); break;
+    case 'abUp': await wt.ab.config({ upstream: d.v }); await abLoad(); softRender(); break;
+    case 'abShow': S.abAll = d.v === 'all'; softRender(); break;
+    case 'abAllow': case 'abBlock': {
+      const k = d.act === 'abAllow' ? 'allow' : 'block'; const other = k === 'allow' ? 'block' : 'allow'; const c = S.ab.st.config;
+      await wt.ab.config({ [k]: [...(c[k] || []), d.d], [other]: (c[other] || []).filter((x) => x !== d.d) });
+      toast(k === 'allow' ? `${d.d} is allowed now. Reload the page that was broken.` : `${d.d} is blocked everywhere now.`); await abLoad(); softRender(); break;
+    }
+    case 'abAdd': {
+      const inp = $(`[data-abadd="${d.k}"]`); const v = ((inp && inp.value) || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!v) break;
+      const r = await wt.ab.config({ [d.k]: [...(S.ab.st.config[d.k] || []), v] });
+      if (r.ok && !(r.config[d.k] || []).includes(v)) toast("That doesn't look like a website address, like example.com.", 'err');
+      await abLoad(); softRender(); break;
+    }
+    case 'abRemove': { const c = S.ab.st.config; await wt.ab.config({ [d.k]: (c[d.k] || []).filter((x) => x !== d.d) }); await abLoad(); softRender(); break; }
+    case 'abReset': report(await wt.ab.reset()); await abLoad(); softRender(); break;
     case 'restore': report(await wt.restore(d.id)); S.q = null; softRender(); break;
     case 'deleteQ': if (await confirmBox(`Delete ${d.n} permanently?`, 'This can\'t be undone.', 'Delete')) { report(await wt.deleteQ(d.id)); S.q = null; softRender(); } break;
     case 'undo': report(await wt.undo(d.id)); S.q = null; softRender(); break;
@@ -763,6 +885,7 @@ async function setSchedule(freq, time) {
   if (r && r.ok) S.settings = r.settings;
   softRender();
 }
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-abadd]')) { const btn = e.target.parentElement.querySelector('[data-act=abAdd]'); if (btn) btn.click(); } });
 document.addEventListener('change', (e) => { if (e.target.matches('[data-schedtime]') && e.target.value) setSchedule(S.settings.autoScan, e.target.value); });
 wt.onUpdate((u) => { const first = !S.update; S.update = u; if (S.page === 'dashboard' && !S.scanning) softRender(); if (first) toast(`Watchtower ${u.version} is available. Update from the Dashboard.`, 'info'); });
 wt.onUpdateProgress((p) => { S.upPct = p; const b = $('[data-act=updateNow]'); if (b) b.textContent = p >= 100 ? 'Installing…' : `Downloading ${p}%`; });

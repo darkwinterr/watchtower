@@ -304,3 +304,37 @@ body.light .input.timein{color-scheme:light}
 /* Narrow windows: inactive tabs show just their icon (name in the tooltip) so the top bar never runs off the edge. */
 @media (max-width:1320px){.tab:not(.on) .tl{display:none}.tab{padding:7px 9px}.brand{margin-right:6px}}
 @media (max-width:1120px){.brand span{display:none}}
+
+/* ------------------------------------------------ 3.4: ad blocker */
+.abhero{flex-direction:row;align-items:center;gap:22px;padding:24px 28px}
+.abhero h1{font-size:24px;margin:0 0 6px;letter-spacing:-.4px}.abhero p{margin:0 0 14px;color:var(--dim);max-width:760px}
+.abhero svg.big{width:54px;height:54px;flex:none;padding:12px;border-radius:16px;background:var(--glass3);stroke-width:1.6}
+.abhero.on svg.big{color:var(--ok);box-shadow:0 0 0 1px rgba(95,224,166,.35),0 0 26px rgba(95,224,166,.25)}
+.abhero.paused svg.big{color:var(--medium)}
+.abhero.bad{border-color:rgba(255,107,107,.45)}.abhero.bad svg.big{color:var(--high)}
+.abhero .warnline{color:var(--medium)}
+.abkpis{display:flex;gap:26px;flex:none;padding-left:22px;border-left:1px solid var(--line)}
+.abkpis div{display:flex;flex-direction:column;align-items:flex-start}.abkpis b{font-size:28px;letter-spacing:-.6px;line-height:1.1}.abkpis span{color:var(--dim);font-size:12px}
+.abchart{display:flex;align-items:flex-end;gap:4px;height:130px;margin:10px 0 4px}
+.abchart .col{flex:1;height:100%;position:relative;border-radius:4px;background:var(--glass)}
+.abchart i{position:absolute;left:0;right:0;bottom:0;border-radius:4px}
+.abchart i.all{background:var(--glass3)}.abchart i.blk{background:var(--low);opacity:.85}
+body:not(.noglow) .abchart i.blk{box-shadow:0 0 10px rgba(143,184,255,.35)}
+.abaxis{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-bottom:12px}
+.legend{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--dim)}
+.legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-left:6px}.legend i.all{background:var(--glass3)}.legend i.blk{background:var(--low)}
+.abtop .r{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 48px;gap:12px;align-items:center;padding:5px 0;font-size:12.5px}
+.abtop .r b{text-align:right;font-weight:600}
+.ablog{max-height:420px;overflow:auto;padding:0 6px 8px}
+.abrow{display:grid;grid-template-columns:70px minmax(0,1fr) auto 64px;gap:10px;align-items:center;padding:6px 12px;border-radius:8px;font-size:12.5px}
+.abrow:hover{background:var(--glass)}.abrow .btn{justify-self:end}
+.btn.ghost{background:none;border-color:transparent;color:var(--dim)}.btn.ghost:hover{color:var(--text);border-color:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip .x{background:none;border:0;color:var(--dim);cursor:pointer;padding:0 0 0 2px;font-size:14px;line-height:1}.chip .x:hover{color:var(--high)}
+.card h2 .grow{flex:1}
+h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
+.abcmp{width:100%;border-collapse:collapse;font-size:13px}
+.abcmp th{text-align:left;font-size:11px;font-weight:650;color:var(--faint);text-transform:uppercase;letter-spacing:.07em;padding:0 10px 8px}
+.abcmp td{padding:9px 10px;border-top:1px solid var(--line)}.abcmp td:nth-child(n+2),.abcmp th:nth-child(n+2){text-align:center;width:150px}
+.abcmp .yes{color:var(--ok);font-weight:700}.abcmp .no{color:var(--faint)}.abcmp .part{color:var(--medium);font-size:12px}
+.abcmp td:nth-child(2){background:var(--glass)}

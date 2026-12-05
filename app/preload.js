@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('wt', {
   schedule: inv('wt:schedule'), onAutoScan: on('wt:autoScan'),
   updateInfo: inv('wt:updateInfo'), checkUpdate: inv('wt:checkUpdate'), installUpdate: inv('wt:installUpdate'), onUpdate: on('wt:update'), onUpdateProgress: on('wt:updateProgress'),
   trials: inv('wt:trials'), trial: inv('wt:trial'), trialDone: inv('wt:trialDone'),
+  ab: { status: inv('wt:ab:status'), data: inv('wt:ab:data'), enable: inv('wt:ab:enable'), disable: inv('wt:ab:disable'), config: inv('wt:ab:config'), reset: inv('wt:ab:reset') },
   gate: inv('wt:gate'), elevate: inv('wt:elevate'), launch: inv('wt:launch'),
   inst: { info: inv('wt:instInfo'), run: inv('wt:instRun'), onProgress: on('wt:instProgress'), launch: inv('wt:instLaunch') },
 });

@@ -25,7 +25,7 @@ jobs:
         env:
           WT_DATA: ${{ runner.temp }}/watchtower-smoke
           WT_SHOT: ${{ runner.temp }}/shots
-          WT_PAGES: dashboard,threats,watched,startup,settings
+          WT_PAGES: dashboard,threats,watched,startup,adblock,settings
         run: |
           node node_modules/electron/install.js
           $p = Start-Process -PassThru -FilePath node_modules\electron\dist\electron.exe -ArgumentList 'app','--dev'
@@ -41,6 +41,9 @@ jobs:
           WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         run: ./build.ps1
+      - name: Ad blocker end to end, with the built Watchtower.exe
+        env: { WT_E2E_APP: dist/Watchtower/Watchtower.exe, WT_DATA: '${{ runner.temp }}/adblock-built' }
+        run: node scripts/adblock-e2e.js
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -64,7 +67,7 @@ jobs:
         env:
           WT_DATA: ${{ runner.temp }}/watchtower-smoke
           WT_SHOT: ${{ runner.temp }}/shots
-          WT_PAGES: dashboard,threats,watched,startup,settings
+          WT_PAGES: dashboard,threats,watched,startup,adblock,settings
         run: |
           node node_modules/electron/install.js
           node_modules/electron/dist/Electron.app/Contents/MacOS/Electron app --dev & PID=$!
@@ -82,12 +85,32 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/build-mac.sh
+      - name: Ad blocker end to end, with the built Watchtower.app
+        env: { WT_SUDO: '1', WT_DATA: '${{ runner.temp }}/adblock-built' }
+        run: WT_E2E_APP="$(find dist -maxdepth 2 -name Watchtower.app -type d | head -1)" node scripts/adblock-e2e.js
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/Watchtower-mac.dmg, if-no-files-found: error }
 
+  adblock:
+    # Turns the ad blocker on for real, checks blocking and the allow list, turns it off and checks DNS is restored.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Ad blocker end to end
+        env: { WT_SUDO: '1', WT_DATA: '${{ runner.temp }}/adblock-e2e' }
+        run: node scripts/adblock-e2e.js
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, mac]
+    needs: [windows, mac, adblock]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

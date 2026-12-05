@@ -43,4 +43,5 @@ body.light .logo{filter:drop-shadow(0 0 6px rgba(60,90,150,.25))}
 body.light .btn.primary{color:#fff}body.light .btn.primary:hover{background:#000}
 body.light .sw::after{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}body.light .sw.on::after{background:#fff}
 body.light .tag.threat,body.light .tag.high{color:#b4232f}body.light .tag.medium{color:#8a5a06}body.light .tag.low{color:#2457b8}body.light .tag.ok{color:#0c7a4c}
+body.light .abchart i.all,body.light .legend i.all{background:rgba(20,28,45,.13)}body.light .abchart .col{background:rgba(20,28,45,.04)}body.light .abchart i.blk,body.light .legend i.blk{background:#3f7be0}
 body.light .brand .logo,body.light .hero .logo,body.light .soonbox .logo{filter:drop-shadow(0 2px 8px rgba(40,70,130,.28))}

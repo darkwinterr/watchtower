@@ -10,8 +10,11 @@ const sys = require('../app/adblock/system');
 
 const MAC = process.platform === 'darwin';
 const ROOT = path.join(__dirname, '..');
-const exe = MAC ? path.join(ROOT, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron') : path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
-const script = path.join(ROOT, 'app', 'adblock', 'dnsd.js');
+// WT_E2E_APP: test a built app instead (Watchtower.exe, or Watchtower.app on macOS).
+const APP = process.env.WT_E2E_APP && path.resolve(process.env.WT_E2E_APP);
+const exe = APP ? (MAC ? path.join(APP, 'Contents/MacOS/Watchtower') : APP) : MAC ? path.join(ROOT, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron') : path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+const script = APP ? (MAC ? path.join(APP, 'Contents/Resources/app/adblock/dnsd.js') : path.join(path.dirname(APP), 'resources', 'app', 'adblock', 'dnsd.js')) : path.join(ROOT, 'app', 'adblock', 'dnsd.js');
+console.log('testing', exe);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); if (!ok) failed++; };

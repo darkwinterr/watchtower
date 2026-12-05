@@ -92,6 +92,19 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 </header>
 
 <section class="wrap reveal">
+  <h2>An ad blocker for the whole computer</h2>
+  <p class="sub">Blocks ads, trackers, malware, phishing and scam sites in every browser and every app at once, including Discord, Spotify, games and Windows itself. Nothing to install in your browser, and pages get faster instead of slower.</p>
+  <figure class="glass" style="margin:18px 0 26px;padding:8px"><img src="img/adblock.png" alt="Watchtower ad blocker" style="width:100%;border-radius:12px;display:block"></figure>
+  <div class="grid">
+    <div class="glass card"><span class="em">🌐</span><h3>Every browser and app</h3><p>One switch covers Chrome, Edge, Firefox, Safari, Discord, Spotify, game launchers and Windows' own ads and tracking.</p></div>
+    <div class="glass card"><span class="em">🎣</span><h3>Scams stopped before they load</h3><p>Fake login pages, scam shops, malware downloads and the servers spyware reports to are blocked too.</p></div>
+    <div class="glass card"><span class="em">🔒</span><h3>Encrypted DNS</h3><p>Lookups go over HTTPS to Quad9, Cloudflare, Mullvad or Google, so your internet provider can't see or change which sites you visit.</p></div>
+    <div class="glass card"><span class="em">⚡</span><h3>Allow a broken site in one click</h3><p>A live list shows every block as it happens. Pause it, choose Strict or Balanced, and keep your own allow and block lists.</p></div>
+  </div>
+  <p class="note" style="margin-top:14px">It can't remove YouTube video ads (they come from the same servers as the videos). For those, keep uBlock Origin in your browser; the two work well together.</p>
+</section>
+
+<section class="wrap reveal">
   <h2>Things other antivirus apps don't show you</h2>
   <p class="sub">The attacks hitting people right now don't look like classic viruses. Watchtower looks for them directly.</p>
   <div class="grid">
@@ -187,7 +200,7 @@ footer{padding:60px 0 50px;color:var(--faint);font-size:14px;text-align:center}
 
 <section class="wrap reveal" id="faq">
   <h2>FAQ</h2>
-  <details class="glass"><summary>Is it really free? Does it send my data anywhere?</summary><p>Yes, it's free and open source under the MIT license. Everything runs on your computer. There are no accounts and no telemetry. The only things that touch the internet are the optional VirusTotal lookup, which opens a web page with the file's hash, and the update check, which asks GitHub for the latest version and sends nothing about your computer.</p></details>
+  <details class="glass"><summary>Is it really free? Does it send my data anywhere?</summary><p>Yes, it's free and open source under the MIT license. Everything runs on your computer. There are no accounts and no telemetry. The only things that touch the internet are the optional VirusTotal lookup, which opens a web page with the file's hash, and the update check, which asks GitHub for the latest version and sends nothing about your computer. With the ad blocker on, DNS lookups go to the encrypted DNS provider you choose instead of your internet provider.</p></details>
   <details class="glass"><summary>Is it an antivirus?</summary><p>No. It works alongside Microsoft Defender or Apple's XProtect and finds what they tend to miss: startup tricks, risky extensions, remote-access tools, hijacked settings and slowdowns.</p></details>
   <details class="glass"><summary>Why does it need admin rights?</summary><p>Services, drivers, scheduled tasks and other users' startup items are only visible to administrators, and those are where malware hides.</p></details>
   <details class="glass"><summary>Why does my computer warn me when I open it?</summary><p>The app is not code-signed or notarized yet. Every build is made by GitHub Actions from the public source code, so you can check exactly what is in it.</p></details>

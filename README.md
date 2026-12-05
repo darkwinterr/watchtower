@@ -27,6 +27,31 @@ All versions are on the [Releases](https://github.com/darkwinterr/watchtower/rel
 
 ## What it checks
 
+### 🛡️ Ad blocker for the whole computer
+
+Open the **Ad blocker** tab and click **Turn on**. Watchtower then blocks ads, trackers, malware, phishing and scam sites for **every browser and every app at once**: Chrome, Edge, Firefox, Safari, Discord, Spotify, game launchers and Windows itself.
+
+| | Watchtower | Browser ad-block extension |
+|---|:---:|:---:|
+| Every browser at once | ✅ | one browser |
+| Apps and games | ✅ | ❌ |
+| Malware, phishing and scam sites | ✅ | some |
+| Spyware calling home | ✅ | ❌ |
+| Encrypted DNS (your provider can't see which sites you visit) | ✅ | ❌ |
+| Slows pages or the browser down | ❌ | can |
+| Live list with one-click **Allow** for a broken site | ✅ | some |
+| YouTube video ads and leftover empty boxes | ❌ | ✅ |
+
+They work well together: keep uBlock Origin in your browser for YouTube and let Watchtower handle everything else.
+
+- **What to block:** ads and trackers (**Strict**, or **Balanced** if links in ads or marketing emails don't open), malware/phishing/scams, plus optional Windows and Apple telemetry, gambling and adult sites.
+- **Fix a broken site in one click:** the **Live** list shows every blocked request as it happens, with an **Allow** button.
+- **Pause** for 5 minutes or an hour, and keep your own **Always allow** and **Always block** lists.
+- **How it works:** a small DNS filter runs in the background on this computer (at `127.0.0.1`). Lookups that aren't blocked go over encrypted DNS to Quad9, Cloudflare, Mullvad or Google (your choice). Block lists are [HaGeZi's DNS blocklists](https://github.com/hagezi/dns-blocklists), updated daily. Firefox's and iCloud Private Relay's own DNS is switched off automatically so nothing slips past. **Turn off** puts your original DNS settings back exactly, and so does uninstalling.
+- **Limits:** it can't remove ads served from the same server as the content (YouTube), and a VPN may use its own DNS and skip it while connected. It needs the installed version (not the portable zip); on Mac, keep Watchtower in Applications.
+
+![Ad blocker](docs/img/adblock.png)
+
 ### ✨ Things most antivirus apps don't show you
 
 - **Pasted-command attacks ("ClickFix").** Fake "verify you're human" pages trick people into pasting a command into Win+R, PowerShell or Terminal. Watchtower reads your Run box and shell history and flags hidden, encoded or download-and-run commands. Well-known installers like Homebrew and Scoop are left alone.
@@ -173,7 +198,8 @@ Watchtower for **Android and iPhone is coming soon**. Until then, the **Phone** 
 ## Privacy
 
 - Everything runs **on your computer**. There are no accounts, no telemetry and no cloud scanning. The pasted-command and account-stealer checks read your Run box, shell history and script files locally, and nothing is uploaded.
-- The only network requests are the optional **VirusTotal** lookup, which opens a web page with the file's SHA-256 hash, and the **update check**, which asks GitHub for the latest release (nothing about your computer is sent; turn it off in Settings).
+- With the **ad blocker** on, your DNS lookups go to the encrypted DNS provider you pick in the Ad blocker tab (Quad9 by default) instead of your internet provider, and block lists are downloaded from GitHub once a day. Which sites you visit are never sent to Watchtower or anyone else.
+- The other network requests are the optional **VirusTotal** lookup, which opens a web page with the file's SHA-256 hash, and the **update check**, which asks GitHub for the latest release (nothing about your computer is sent; turn it off in Settings).
 - Scan results are stored only on your machine:
   - Windows: `C:\ProgramData\Watchtower`
   - Mac: `~/Library/Application Support/Watchtower`
