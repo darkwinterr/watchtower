@@ -306,6 +306,7 @@ const OPENERS = MAC ? {
   openUsers: ['uri', 'ms-settings:otherusers'], openCerts: ['mmc', 'certlm.msc'], openPower: ['uri', 'ms-settings:powersleep'], openStartupApps: ['uri', 'ms-settings:startupapps'],
   openPrivacyCam: ['uri', 'ms-settings:privacy-webcam'], openPrivacyMic: ['uri', 'ms-settings:privacy-microphone'], openPrivacyLoc: ['uri', 'ms-settings:privacy-location'], openStorage: ['uri', 'ms-settings:storagesense'],
   openGaming: ['uri', 'ms-settings:gaming-gamemode'], openGraphics: ['uri', 'ms-settings:display-advancedgraphics'], openApps: ['uri', 'ms-settings:appsfeatures'],
+  openUpdates: ['uri', 'ms-settings:windowsupdate'], openUAC: ['path', [path.join(SYS32, 'UserAccountControlSettings.exe')]],
 };
 handle('wt:open', (what) => {
   const o = OPENERS[str(what)]; if (!o) return { ok: false, msg: 'Not available on this system.' };

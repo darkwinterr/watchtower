@@ -154,6 +154,39 @@ function analyze(raw, opts = {}) {
     protection.push({ name: `Firewall · ${fw.name}`, ok: fw.enabled, detail: fw.enabled ? 'On' : 'Off' });
     if (!fw.enabled) add({ cat: 'system', key: 'fw' + fw.name, sev: 'medium', title: `Firewall is off for ${fw.name} networks`, summary: 'Incoming connections are not filtered on these networks.', why: 'Remote-access trojans rely on reachable ports. Keep the firewall on unless another security product manages it.', location: { type: 'setting', path: 'Windows Security › Firewall & network protection' }, actions: ['openSecurity'] });
   }
+  // -------------------------------------------------- Windows Update, UAC, Secure Boot, drive encryption
+  if (raw.windir) {
+    const now = Date.now(); const days = (iso) => (iso ? Math.floor((now - new Date(iso).getTime()) / 864e5) : null);
+    const wu = raw.winUpdate;
+    if (wu) {
+      const age = days(wu.last); const pausedTo = wu.pausedUntil && new Date(wu.pausedUntil); const paused = pausedTo && !isNaN(pausedTo) && pausedTo.getTime() > now;
+      const off = /disabled/i.test(wu.service || '');
+      protection.push({ name: 'Windows Update', ok: !off && !wu.noAuto && !paused && (age == null || age <= 45), soft: paused && !off && !wu.noAuto && (age == null || age <= 45),
+        detail: off ? 'Turned off' : paused ? 'Paused until ' + pausedTo.toLocaleDateString() : age == null ? 'On' : age === 0 ? 'Updated today' : 'Last update ' + age + ' day' + (age === 1 ? '' : 's') + ' ago' });
+      const loc = { type: 'setting', path: 'Settings › Windows Update' };
+      if (off) add({ cat: 'system', key: 'wu-off', sev: 'high', title: 'Windows Update is turned off', summary: 'The Windows Update service is disabled, so Windows gets no security fixes.', why: 'Some malware and "Windows debloat" tools disable Windows Update so security holes stay open. If you did not do this on purpose, set the "Windows Update" service back to Manual in Services.', location: { type: 'setting', path: 'Services › Windows Update' }, actions: ['openServices', 'openUpdates'] });
+      else if (wu.noAuto) add({ cat: 'system', key: 'wu-policy', sev: 'medium', title: 'Automatic updates are switched off by a policy', summary: 'A Group Policy setting stops Windows from installing updates on its own.', why: 'Home PCs normally have no update policies. Tweaking tools and some malware set this. Without automatic updates, security fixes only arrive when you install them by hand.', location: loc, actions: ['openUpdates'] });
+      if (!off && age != null && age > 45) add({ cat: 'system', key: 'wu-old', sev: age > 90 ? 'high' : 'medium', title: 'Windows hasn\'t installed an update in ' + age + ' days', summary: 'Microsoft releases security fixes every month, and this PC is missing at least one.', why: 'Unpatched Windows is one of the most common ways attackers get in. Open Windows Update and select "Check for updates". If it keeps failing, the troubleshooter in Settings › System › Troubleshoot can usually fix it.', location: loc, actions: ['openUpdates'] });
+      else if (paused) add({ cat: 'system', key: 'wu-paused', sev: 'low', title: 'Windows updates are paused until ' + pausedTo.toLocaleDateString(), summary: 'Security fixes won\'t install until then.', why: 'Pausing is fine for a short time, for example before a deadline. Resume updates when you can, so security fixes aren\'t left waiting.', location: loc, actions: ['openUpdates'] });
+    }
+    const u = raw.uac;
+    if (u) {
+      const never = u.enabled && u.consent === 0;
+      protection.push({ name: 'User Account Control', ok: u.enabled && !never, detail: !u.enabled ? 'Off' : never ? 'Never asks' : 'On' });
+      if (!u.enabled || never) add({ cat: 'system', key: 'uac', sev: 'high', title: !u.enabled ? 'User Account Control (UAC) is off' : 'User Account Control never asks before changes', summary: 'Programs can make changes to Windows without the "Do you want to allow this app…" prompt.', why: 'That prompt is what stops a program from quietly getting full control of the PC. Malware and some tweaking tools switch it off. Set the slider back to the default (second from the top).' + (!u.enabled ? ' Windows needs a restart after turning UAC back on.' : ''), location: { type: 'setting', path: 'Control Panel › User Accounts › Change User Account Control settings' }, actions: ['openUAC'] });
+      else if (!u.secureDesktop) add({ cat: 'system', key: 'uac-dim', sev: 'low', title: 'UAC prompts don\'t dim the screen', summary: 'The "Do you want to allow…" prompt shows on the normal desktop, where other programs can reach it.', why: 'The dimmed screen is a separate, protected desktop that other programs can\'t click on or fake. Setting the UAC slider to the default turns it back on.', location: { type: 'setting', path: 'Control Panel › User Accounts › Change User Account Control settings' }, actions: ['openUAC'] });
+    }
+    const sys = raw.system || {};
+    if (sys.secureBoot === true || sys.secureBoot === false) {
+      protection.push({ name: 'Secure Boot', ok: sys.secureBoot, soft: !sys.secureBoot, detail: sys.secureBoot ? 'On' : 'Off' });
+      if (!sys.secureBoot) add({ cat: 'system', key: 'secureboot', sev: 'low', title: 'Secure Boot is off', summary: 'The PC will start any boot loader, signed or not.', why: 'Secure Boot stops rare but very hard-to-remove malware (bootkits) that loads before Windows. It\'s switched off in the PC\'s firmware (BIOS/UEFI) settings, sometimes on purpose for Linux or older graphics cards. If you didn\'t turn it off, you can turn it back on there.', location: { type: 'setting', path: 'PC firmware (BIOS/UEFI) settings › Boot › Secure Boot' }, actions: [] });
+    }
+    if (sys.bitlocker) {
+      const on = /^on$/i.test(sys.bitlocker);
+      protection.push({ name: 'Drive encryption', ok: on, soft: !on, detail: on ? 'On' : 'Off' });
+    }
+  }
+
   const prefs = raw.defenderPrefs || {};
   const realList = (a) => (a || []).filter((x) => x && !/^N\/A/i.test(x));
   const exclHidden = (prefs.exclPath || []).some((x) => /^N\/A/i.test(x));

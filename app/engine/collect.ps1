@@ -368,6 +368,20 @@ $out.avProducts = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName A
     [ordered]@{ name = $_.displayName; enabled = ((($_.productState -shr 12) -band 0xF) -eq 1); upToDate = ((($_.productState -shr 4) -band 0xF) -eq 0); exe = Exp $_.pathToSignedReportingExe }
 })
 $out.firewall = @(Get-NetFirewallProfile | ForEach-Object { [ordered]@{ name = "$($_.Name)"; enabled = [bool]$_.Enabled; inbound = "$($_.DefaultInboundAction)" } })
+$uacKey = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$out.uac = [ordered]@{ enabled = ($uacKey.EnableLUA -ne 0); consent = $(if ($null -ne $uacKey.ConsentPromptBehaviorAdmin) { [int]$uacKey.ConsentPromptBehaviorAdmin } else { 5 }); secureDesktop = ($uacKey.PromptOnSecureDesktop -ne 0) }
+# Windows Update: newest Windows update installed (KB updates only: not Defender definitions, drivers or Store apps), pause and policy.
+$wuLast = $null
+try {
+    $wuS = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $wuN = $wuS.GetTotalHistoryCount()
+    if ($wuN -gt 0) { $wuOk = @($wuS.QueryHistory(0, [math]::Min($wuN, 200)) | Where-Object { $_.Operation -eq 1 -and $_.ResultCode -in 2, 3 -and $_.Title -match 'KB\d' -and $_.Title -notmatch 'Defender|Security Intelligence|Malicious Software' } | Sort-Object Date -Descending)
+        if ($wuOk) { $wuLast = $wuOk[0].Date } }
+} catch {}
+$hf = Get-HotFix | Where-Object InstalledOn | Sort-Object InstalledOn -Descending | Select-Object -First 1
+if ($hf -and (-not $wuLast -or $hf.InstalledOn -gt $wuLast)) { $wuLast = $hf.InstalledOn }
+$wuUx = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+$wuAu = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+$out.winUpdate = [ordered]@{ last = (T $wuLast); pausedUntil = "$($wuUx.PauseUpdatesExpiryTime)"; service = "$((Get-Service wuauserv).StartType)"; noAuto = ($wuAu.NoAutoUpdate -eq 1) }
 
 P 'Checking firewall holes and remote access'
 $apps = @{}

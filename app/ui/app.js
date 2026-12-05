@@ -170,7 +170,7 @@ const ACT = {
   resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
   disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
   openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
-  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'],
   openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
 };
 const CONFIRM = {
@@ -187,6 +187,11 @@ const CONFIRM = {
 // Plain-language help on every finding: when it's usually harmless (with something specific to check,
 // never a blanket "probably fine") and what to press. The first rule that matches wins.
 const ADVICE = [
+  [/hasn't installed an update/i, 'Not really. It may just be that the PC was off for a while, or an update keeps failing.', 'Open Windows Update and select Check for updates, then restart when it asks. If an update fails again and again, run Settings › System › Troubleshoot › Windows Update.'],
+  [/updates are paused/i, 'Yes, if you paused them yourself.', 'Resume updates in Windows Update when you can, so security fixes aren\'t left waiting.'],
+  [/windows update is turned off|automatic updates are switched off/i, 'Only if you or a tweaking tool did it on purpose, and even then it leaves the PC unpatched.', 'Turn it back on with the button below. If it turns itself off again, something on the PC is changing it: run a full Defender scan.'],
+  [/user account control|uac prompts/i, 'Only if you turned it off yourself. Some games and tweak guides tell people to do this.', 'Open UAC settings and move the slider back to the default, second from the top.'],
+  [/secure boot is off/i, 'Often. People turn it off for Linux, older graphics cards or some game mods.', 'If you didn\'t turn it off on purpose, turn it back on in the PC\'s BIOS/UEFI settings. Look up your PC model plus \"enable Secure Boot\".'],
   [/wrong folder|one letter away/i, 'Only if the Where line shows C:\\Windows\\System32 or C:\\Windows\\SysWOW64. Then it\'s the real Windows program: press I trust this.', 'Anywhere else, treat it as malware: click Check with Defender, then Quarantine.'],
   [/marked hidden/i, 'Often. Updaters from Google, Microsoft, Adobe and others hide their tasks on purpose. It\'s probably fine if the Signature line names a company you know and the file is in Program Files.', 'If you recognise the company, press I trust this. If not, use Disable startup: nothing is deleted and you can undo it.'],
   [/hides among windows' own tasks/i, 'Rarely. Some drivers and older apps put tasks there, but malware does it to blend in.', 'Check the Signature line. If it isn\'t a company you know, use Disable startup and scan with Defender.'],
@@ -260,7 +265,7 @@ function findingHtml(f, compact = false) {
       <p class="why">${esc(f.fix && f.fix !== f.why ? f.fix : f.why || '')}</p>
       ${f.cat === 'speed' && f.sev === 'info' ? '' : adviceHtml(f)}
       ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
-      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${ACT[a][0]}</button>` : '')).join('')}
+      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : ACT[a][0]}</button>` : '')).join('')}
         <button class="btn sm" data-act="trust">${f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
     </div></div></div></div>`;
 }
@@ -432,7 +437,7 @@ const dashMain = () => {
       <div class="foot"><button class="btn sm" data-page="threats">See details ${ico('chev')}</button></div></div>
     <div class="card pad s3 score">${ring(r.speedScore, 'speed')}<div class="verdict">${r.speedScore >= 85 ? 'Running well' : r.speedScore >= 60 ? 'Some slowdowns' : 'Slowed down'}</div><div class="pills"><span class="tag">${r.perf.processCount} processes</span><span class="tag">${r.perf.loginItems} start ${isMac() ? 'at login' : 'with Windows'}</span></div>
       <div class="foot"><button class="btn sm" data-page="speed">${spdN ? `${spdN} tip(s)` : 'Speed'} ${ico('chev')}</button></div></div>
-    <div class="card pad s3"><h2>${ico('shield')} Protection</h2><div class="fill">${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}</div>
+    <div class="card pad s3"><h2>${ico('shield')} Protection</h2><div class="fill">${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : p.soft ? 'low' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}</div>
       <div class="foot split">${isMac() ? '<button class="btn sm" data-act="open" data-w="openSecurity">Privacy &amp; Security</button><button class="btn sm" data-act="open" data-w="openUpdates">Software Update</button>' : '<button class="btn sm" data-act="mp" data-k="update">Update definitions</button><button class="btn sm" data-act="open" data-w="openSecurity">Windows Security</button>'}</div></div>
     <div class="card pad s3"><h2>${ico('cpu')} This ${PCNAME()}</h2><div class="kv fill">
       <span>Computer</span><span>${esc(r.host.name)}</span><span>${isMac() ? 'macOS' : 'Windows'}</span><span>${esc((sys.osName || '').replace('Microsoft ', ''))} ${esc(isMac() ? '' : sys.displayVersion || '')}</span>
@@ -478,7 +483,7 @@ PAGES.threats = () => {
 };
 const macSide = () => {
   const r = S.res;
-  return `<div class="card pad"><h2>${ico('shield')} macOS protection</h2>${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}
+  return `<div class="card pad"><h2>${ico('shield')} macOS protection</h2>${(r.protection || []).map((p) => `<div class="chk">${sevDot(p.ok ? 'ok' : p.soft ? 'low' : 'high')}<span>${esc(p.name)}</span><span class="d">${esc(p.detail)}</span></div>`).join('')}
       <p class="sub" style="margin:12px 0 0">XProtect is the antivirus built into macOS. It updates itself and removes known malware automatically.</p>
       <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="open" data-w="openSecurity">Privacy &amp; Security</button><button class="btn sm" data-act="open" data-w="openUpdates">Software Update</button></div></div>
     <div class="card pad"><h2>Accounts &amp; profiles</h2><div class="kv"><span>Admins</span><span>${esc((r.admins || []).join(', '))}</span><span>User accounts</span><span>${(r.users || []).length}</span><span>Configuration profiles</span><span>${((r.mac && r.mac.profiles.profiles) || []).length}</span><span>Extra trusted certificates</span><span>${(r.certs || []).length}</span></div>
