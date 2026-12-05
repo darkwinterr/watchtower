@@ -31,10 +31,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function getConfig() { return { ...DEFAULT_CONFIG, ...readJson(file('config.json'), {}) }; }
 function setConfig(patch) { const c = { ...getConfig(), ...patch }; writeJson(file('config.json'), c); return c; }
 
-// Asks 127.0.0.1:53 for example.com. True if anything answers within the time limit.
+// Asks 127.0.0.1:53 for use-application-dns.net, a name the blocker answers itself (no internet
+// round trip), so this checks the blocker and not how fast the upstream DNS happens to be.
+// True if anything answers within the time limit.
+const PROBE_Q = (() => {
+  const labels = ['use-application-dns', 'net'];
+  return Buffer.concat([Buffer.from('abcd01000001000000000000', 'hex'), ...labels.map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l)])), Buffer.from('0000010001', 'hex')]);
+})();
 function probe(port = 53, timeout = 2500) {
   return new Promise((resolve) => {
-    const q = Buffer.from('abcd01000001000000000000076578616d706c6503636f6d0000010001', 'hex');
+    const q = PROBE_Q;
     const s = dgram.createSocket('udp4'); const t = setTimeout(() => { s.close(); resolve(false); }, timeout);
     s.on('message', () => { clearTimeout(t); s.close(); resolve(true); });
     s.on('error', () => { clearTimeout(t); try { s.close(); } catch { /* closed */ } resolve(false); });
@@ -150,7 +156,12 @@ function macPlist(exe, script) {
 
 // ------------------------------------------------------------------------------------------------ public
 // exe + script: what to run in the background (Watchtower itself in node mode + dnsd.js).
-async function enable({ exe, script }) {
+let switching = false;   // turning on or off right now: don't report "not answering" halfway through
+async function enable(opts) {
+  switching = true;
+  try { return await enableNow(opts); } finally { switching = false; misses = 0; }
+}
+async function enableNow({ exe, script }) {
   fs.mkdirSync(AD(), { recursive: true });
   setConfig({ enabled: true, pausedUntil: 0 });
   if (MAC) {
@@ -185,6 +196,10 @@ async function enable({ exe, script }) {
 }
 
 async function disable() {
+  switching = true;
+  try { return await disableNow(); } finally { switching = false; misses = 0; }
+}
+async function disableNow() {
   setConfig({ enabled: false });
   if (MAC) {
     const restore = macRestoreScript();
@@ -198,11 +213,19 @@ async function disable() {
 }
 
 // What the app shows: on/off, paused, whether the service is alive, list sizes, errors.
+// One missed answer (a busy moment, the computer waking up) used to flip the page to "isn't answering"
+// and back every few seconds. Now it takes 3 misses in a row (about 6 seconds) to call it broken.
+let misses = 0;
 async function status() {
   const cfg = getConfig(); const st = readJson(file('status.json'), null);
   const alive = !!(st && Date.now() - st.beat < 15000);
-  const answering = cfg.enabled ? await probe(53, 1500) : false;
-  return { enabled: !!cfg.enabled, paused: cfg.pausedUntil > Date.now() ? cfg.pausedUntil : 0, alive, answering, service: st, config: cfg };
+  let answering = false;
+  if (cfg.enabled && switching) answering = true;
+  else if (cfg.enabled) {
+    if (await probe(53, 2000)) misses = 0; else misses++;
+    answering = misses < 3;
+  } else misses = 0;
+  return { enabled: !!cfg.enabled, paused: cfg.pausedUntil > Date.now() ? cfg.pausedUntil : 0, alive, answering, switching, service: st, config: cfg };
 }
 const stats = () => readJson(file('stats.json'), null);
 const log = () => readJson(file('log.json'), []);

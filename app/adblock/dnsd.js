@@ -7,6 +7,7 @@
 const dgram = require('dgram');
 const net = require('net');
 const https = require('https');
+const http2 = require('http2');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -113,7 +114,9 @@ function blockedReply(q, buf) {
   if (q.type !== 1 && q.type !== 28) return reply(q, buf, 0, 0);       // other types: "no data"
   const head = reply(q, buf, 0, 1);
   const ip = q.type === 1 ? Buffer.alloc(4) : Buffer.alloc(16);         // 0.0.0.0 or ::
-  const rr = Buffer.alloc(12); rr.writeUInt16BE(0xc00c, 0); rr.writeUInt16BE(q.type, 2); rr.writeUInt16BE(1, 4); rr.writeUInt32BE(10, 6);   // short TTL, so "Allow" works within seconds rr.writeUInt16BE(ip.length, 10);
+  const rr = Buffer.alloc(12); rr.writeUInt16BE(0xc00c, 0); rr.writeUInt16BE(q.type, 2); rr.writeUInt16BE(1, 4);
+  rr.writeUInt32BE(10, 6);                 // short TTL, so "Allow" works within seconds
+  rr.writeUInt16BE(ip.length, 10);
   return Buffer.concat([head, rr, ip]);
 }
 function minTtl(buf) {
@@ -131,20 +134,33 @@ function minTtl(buf) {
 
 // ------------------------------------------------------------------------------------------------ upstream
 const upstream = () => UPSTREAMS.find((u) => u.id === cfg.upstream) || UPSTREAMS[0];
-const agent = new https.Agent({ keepAlive: true, maxSockets: 16 });
 // DoH goes to the provider's fixed IP (with its name for TLS), so it never needs DNS itself.
+// HTTP/2: Quad9 answers HTTP/1.1 DNS requests with "505 HTTP Version Not Supported", so every
+// lookup used to fall through to slow plain-DNS fallbacks. One shared connection per server.
+const sessions = new Map();
+function h2session(host, ip) {
+  const key = host + '@' + ip; const old = sessions.get(key);
+  if (old && !old.closed && !old.destroyed) return old;
+  const s = http2.connect(`https://${ip}`, { servername: host });
+  s.on('error', () => {}); s.on('close', () => { if (sessions.get(key) === s) sessions.delete(key); });
+  s.setTimeout(120000, () => s.close());   // drop idle connections
+  sessions.set(key, s); return s;
+}
 function doh(buf, u = upstream(), ip = u.ip[0]) {
   const url = new URL(u.url);
   return new Promise((resolve, reject) => {
-    const req = https.request({ host: ip, servername: url.hostname, port: 443, path: url.pathname, method: 'POST', agent, timeout: 2500,
-      headers: { Host: url.hostname, 'Content-Type': 'application/dns-message', Accept: 'application/dns-message', 'Content-Length': buf.length } }, (res) => {
-      const parts = []; res.on('data', (d) => parts.push(d));
-      res.on('end', () => (res.statusCode === 200 ? resolve(Buffer.concat(parts)) : reject(new Error('DoH ' + res.statusCode))));
-    });
-    req.on('timeout', () => req.destroy(new Error('DoH timeout'))); req.on('error', reject); req.end(buf);
+    let s; try { s = h2session(url.hostname, ip); } catch (e) { reject(e); return; }
+    const req = s.request({ ':method': 'POST', ':path': url.pathname, ':authority': url.hostname, 'content-type': 'application/dns-message', accept: 'application/dns-message', 'content-length': buf.length });
+    let status = 0; const parts = [];
+    const t = setTimeout(() => { req.close(http2.constants.NGHTTP2_CANCEL); s.destroy(); reject(new Error('DoH timeout')); }, 2500);
+    req.on('response', (h) => { status = h[':status']; });
+    req.on('data', (d) => parts.push(d));
+    req.on('end', () => { clearTimeout(t); if (status === 200) resolve(Buffer.concat(parts)); else reject(new Error('DoH ' + status)); });
+    req.on('error', (e) => { clearTimeout(t); reject(e); });
+    req.end(buf);
   });
 }
-function udp(buf, server, timeout = 2000) {
+function udp(buf, server, timeout = 1500) {
   return new Promise((resolve, reject) => {
     const s = dgram.createSocket(net.isIPv6(server) ? 'udp6' : 'udp4');
     const t = setTimeout(() => { s.close(); reject(new Error('UDP timeout')); }, timeout);
@@ -154,7 +170,14 @@ function udp(buf, server, timeout = 2000) {
   });
 }
 // The DNS servers this computer used before the blocker (router, work network): for local names and as a fallback.
-const original = () => ((readJson(F.backup, {}).servers) || []).filter((s) => !/^(127\.|::1$|0\.)/.test(s));
+// fec0:: are old "site-local" IPv6 placeholders Windows lists when there is no real IPv6 DNS: they never answer.
+const original = () => ((readJson(F.backup, {}).servers) || []).filter((s) => !/^(127\.|::1$|0\.|fec0:)/i.test(s));
+// Ask several plain DNS servers at once and take the first answer, instead of waiting for each to time out.
+function udpAny(buf, servers) {
+  if (!servers.length) return Promise.reject(new Error('no servers'));
+  return Promise.any(servers.map((s) => udp(buf, s)));
+}
+let dohDownUntil = 0;   // encrypted DNS failed recently: skip straight to plain DNS for a minute
 const LOCAL = /(^[^.]+$)|\.(local|lan|home|internal|localdomain|corp|home\.arpa)$|^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.|\.(10|127)\.in-addr\.arpa$|\.168\.192\.in-addr\.arpa$|\.(1[6-9]|2\d|3[01])\.172\.in-addr\.arpa$|\.ip6\.arpa$/;
 // Queries without EDNS would get answers cut to 512 bytes, even over DoH; add an OPT record asking for 4096.
 function withEdns(buf) {
@@ -165,12 +188,15 @@ function withEdns(buf) {
 async function forward(buf, name) {
   buf = withEdns(buf);
   if (LOCAL.test(name)) {
-    for (const s of original()) { try { return await udp(buf, s); } catch { /* next */ } }
+    try { return await udpAny(buf, original()); } catch { /* fall through */ }
   }
   const u = upstream();
-  for (const ip of u.ip) { try { return await doh(buf, u, ip); } catch { /* next */ } }
+  if (Date.now() > dohDownUntil) {
+    for (const ip of u.ip) { try { return await doh(buf, u, ip); } catch (e) { note(`Encrypted DNS (${u.name} ${ip}): ${e.message}`); } }
+    dohDownUntil = Date.now() + 60e3;
+  }
   // Encrypted DNS is blocked on this network (hotel Wi-Fi, captive portal): fall back to plain DNS.
-  for (const s of [...original(), ...u.ip]) { try { return await udp(buf, s); } catch { /* next */ } }
+  try { return await udpAny(buf, [...original(), ...u.ip]); } catch { /* none */ }
   throw new Error('no resolver answered');
 }
 // For our own list downloads: resolve through the upstream directly (the system resolver may be us).

@@ -619,15 +619,31 @@ async function abLoad() {
   const [st, data] = await Promise.all([wt.ab.status(), wt.ab.data()]);
   S.ab = { ...(S.ab || {}), st, data, at: Date.now() };
 }
-let abTimer = null;
+// The page used to be rebuilt every 2 seconds no matter what. A click that landed while it was being
+// rebuilt (mouse down on the old button, mouse up on the new one) did nothing, and a busy spinner
+// vanished halfway through turning the blocker on. Now it only redraws when something on it changed,
+// never while a button is held down, a dialog is open or an ad-blocker action is still running.
+let abTimer = null; let abPolling = false; let pointerDown = false; let abLastHtml = '';
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+document.addEventListener('pointerup', () => { setTimeout(() => { pointerDown = false; }, 0); }, true);
+document.addEventListener('pointercancel', () => { pointerDown = false; }, true);
+const abHold = () => S.abBusy || pointerDown || !!document.querySelector('.scrim') || !!(document.activeElement && document.activeElement.matches('input'));
 function abWatch() {
-  clearInterval(abTimer);
-  if (S.page !== 'adblock') return;
+  if (abTimer || S.page !== 'adblock') return;
   abTimer = setInterval(async () => {
-    if (S.page !== 'adblock') { clearInterval(abTimer); return; }
-    await abLoad();
-    if (S.page === 'adblock' && !(document.activeElement && document.activeElement.matches('input'))) softRender();
+    if (S.page !== 'adblock') { clearInterval(abTimer); abTimer = null; return; }
+    if (abPolling || abHold()) return;
+    abPolling = true;
+    try { await abLoad(); } finally { abPolling = false; }
+    if (S.page !== 'adblock' || abHold()) return;
+    const html = PAGES.adblock();
+    if (html !== abLastHtml) { abLastHtml = html; softRender(); }
   }, 2000);
+}
+// Runs one ad-blocker action with the page held still until it finishes.
+async function abAct(fn) {
+  S.abBusy = true;
+  try { return await fn(); } finally { S.abBusy = false; await abLoad(); softRender(); }
 }
 const nfmt = (n) => (n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString());
 const CATCOL = { ads: 'var(--low)', threats: 'var(--high)', telemetry: 'var(--c-ram)', gambling: 'var(--medium)', adult: 'var(--c-net)', user: 'var(--dim)' };
@@ -843,10 +859,11 @@ document.addEventListener('click', async (e) => {
     }
     case 'sched': return setSchedule(d.v, S.settings.autoScanTime);
     case 'theme': S.settings = await wt.setSettings({ theme: d.v }); applySettings(); return softRender();
-    case 'abOn': { const r = report(await busy(a, () => wt.ab.enable())); await abLoad(); softRender(); if (r && r.ok) abWatch(); break; }
+    case 'abOn': { if (S.abBusy) break; await abAct(async () => report(await busy(a, () => wt.ab.enable()))); abWatch(); break; }
     case 'abOff': {
+      if (S.abBusy) break;
       if (S.ab && S.ab.st.answering && !(await confirmBox('Turn off the ad blocker?', 'Ads, trackers and scam sites will load again everywhere. Your previous DNS settings are put back.', 'Turn off'))) break;
-      report(await busy(a, () => wt.ab.disable())); await abLoad(); softRender(); break;
+      await abAct(async () => report(await busy(a, () => wt.ab.disable()))); break;
     }
     case 'abPause': await wt.ab.config({ pausedUntil: Date.now() + +d.m * 60e3 }); toast(`Paused for ${+d.m >= 60 ? '1 hour' : d.m + ' minutes'}. Ads load normally until then.`, 'info'); await abLoad(); softRender(); break;
     case 'abResume': await wt.ab.config({ pausedUntil: 0 }); toast('Blocking again.'); await abLoad(); softRender(); break;
