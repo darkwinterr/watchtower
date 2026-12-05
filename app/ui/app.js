@@ -751,7 +751,7 @@ PAGES.adblock = () => {
       <div class="abkpis"><div><b>${nfmt(today.b)}</b><span>blocked today</span></div><div><b>${pct}%</b><span>of all requests</span></div><div><b>${nfmt(stats.blocked || 0)}</b><span>blocked in total</span></div></div></div>`;
   }
 
-  const cats = st.cats.map((c) => `<div class="set"><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span>${c.id === 'ads' && cfg.categories && cfg.categories.ads ? `<div style="margin-top:8px">${seg('abLevel', cfg.level || 'strict', [['strict', 'Strict'], ['balanced', 'Balanced']])}</div>` : ''}</div>${sw(cfg.categories && cfg.categories[c.id], `data-act="abCat" data-id="${c.id}"`)}</div>`).join('');
+  const cats = st.cats.map((c) => `<div class="set"><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span>${c.id === 'ads' && cfg.categories && cfg.categories.ads ? `<div style="margin-top:8px">${seg('abLevel', cfg.level || 'strict', [['strict', 'Strict'], ['balanced', 'Balanced']])}</div><span class="lvlhint">${(cfg.level || 'strict') === 'strict' ? 'Strict blocks the most. If a shopping link, email link or app sign-in stops working, try Balanced or allow that site.' : 'Balanced lets links in ads and marketing emails work. Strict blocks more.'}</span>` : ''}</div>${sw(cfg.categories && cfg.categories[c.id], `data-act="abCat" data-id="${c.id}"`)}</div>`).join('');
   const log = (data.log || []).slice().reverse().filter((x) => (S.abAll ? true : x[2]));
   const allow = new Set(cfg.allow || []);
   const logHtml = log.length ? log.slice(0, 80).map(([t, d, c]) => `<div class="abrow"><span class="t faint">${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
@@ -767,7 +767,7 @@ PAGES.adblock = () => {
   <div class="grid row-eq">
     ${!stats.total && !st.enabled ? abCompare() : `<div class="card pad s8"><h2>${ico('clock')} Last 24 hours<span class="grow"></span><span class="legend"><i class="all"></i>requests <i class="blk"></i>blocked</span></h2>${abChart(stats)}
       <div class="abtop">${top.length ? top.map(([d, n]) => `<div class="r"><span class="mono ell">${esc(d)}</span><div class="bar"><i style="width:${(n / maxTop) * 100}%"></i></div><b>${nfmt(n)}</b></div>`).join('') : '<div class="faint">The most-blocked domains show here.</div>'}</div></div>`}
-    <div class="card pad s4"><h2>${ico('shield')} What to block</h2>${cats}
+    <div class="card pad s4"><h2>${ico('shield')} What to block</h2>${!st.enabled ? `<div class="abnote">${ico('block')}<div class="grow"><b>The ad blocker is off.</b> Your choices here are saved, but nothing is blocked until you turn it on.</div><button class="btn sm primary" data-act="abOn"${st.blocker ? ' disabled' : ''}>Turn on</button></div>` : paused ? `<div class="abnote">${ico('clock')}<div class="grow"><b>Paused.</b> Nothing is blocked until ${new Date(st.paused).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</div><button class="btn sm" data-act="abResume">Resume</button></div>` : ''}${cats}
       <div class="set"><div class="grow"><b>Encrypted DNS</b><span>Everything that isn't blocked is looked up over HTTPS, so your internet provider can't see or change which sites you visit.</span>
         <div style="margin-top:8px">${seg('abUp', cfg.upstream || 'quad9', st.ups.map((u) => [u.id, u.name]))}</div></div></div></div>
   </div>
