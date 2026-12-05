@@ -600,8 +600,8 @@ function analyzePerf(raw, procs, autoruns, add) {
   const s = raw.system || {};
   const sp = (sev, key, title, summary, fix, extra = {}) => add({ cat: 'speed', key, sev, title, summary, why: fix, fix, location: extra.location || { type: 'other', path: '' }, actions: extra.actions || [], ...extra });
   const total = s.ramTotalMB || 1; const used = total - (s.ramFreeMB || 0); const ramPct = Math.round((100 * used) / total);
-  if (ramPct >= 90) sp('high', 'ram', `Memory is ${ramPct}% full`, `${(used / 1024).toFixed(1)} of ${(total / 1024).toFixed(1)} GB in use. Windows is swapping to disk, which makes everything stutter.`, 'Close the biggest apps (Apps page, sorted by memory) or add more RAM.');
-  else if (ramPct >= 80) sp('medium', 'ram', `Memory is ${ramPct}% full`, `${(used / 1024).toFixed(1)} of ${(total / 1024).toFixed(1)} GB in use.`, 'Close apps you are not using.');
+  if (ramPct >= 90) sp('high', 'ram', `Memory is ${ramPct}% full`, `${(used / 1024).toFixed(1)} of ${(total / 1024).toFixed(1)} GB in use. Windows is swapping to disk, which makes everything stutter.`, 'Close the biggest apps (Apps page, sorted by memory) or add more RAM.', { actions: ['openActivity'] });
+  else if (ramPct >= 80) sp('medium', 'ram', `Memory is ${ramPct}% full`, `${(used / 1024).toFixed(1)} of ${(total / 1024).toFixed(1)} GB in use.`, 'Close apps you are not using.', { actions: ['openActivity'] });
   if (total < 7800) sp('medium', 'ramsize', `Only ${(total / 1024).toFixed(0)} GB of RAM`, '8 GB is the practical minimum for Windows 11 with a browser open; 16 GB is comfortable.', 'A RAM upgrade is the biggest speed boost for this PC.');
   if (s.commitTotalMB && (s.commitTotalMB - s.commitFreeMB) / s.commitTotalMB > 0.9) sp('high', 'commit', 'Virtual memory is almost used up', `${((s.commitTotalMB - s.commitFreeMB) / 1024).toFixed(1)} of ${(s.commitTotalMB / 1024).toFixed(1)} GB committed. Apps may freeze or crash.`, 'Close programs, or let Windows manage the page file size.');
   for (const d of raw.disks || []) {
@@ -630,14 +630,14 @@ function analyzePerf(raw, procs, autoruns, add) {
   }
   const apps = groupApps(procs);
   for (const g of apps.slice(0, 8)) {
-    if (g.memMB >= 1500 && g.kind !== 'system') sp(g.memMB >= 2500 ? 'medium' : 'low', 'mem|' + g.key, `${g.name} is using ${(g.memMB / 1024).toFixed(1)} GB of RAM`, `${g.count} process(es)${g.background ? ', all in the background' : ''}.`, 'Close tabs/windows you are not using, or restart the app.', { file: g.path, location: { type: 'file', path: g.path }, actions: ['reveal'] });
+    if (g.memMB >= 1500 && g.kind !== 'system') sp(g.memMB >= 2500 ? 'medium' : 'low', 'mem|' + g.key, `${g.name} is using ${(g.memMB / 1024).toFixed(1)} GB of RAM`, `${g.count} process(es)${g.background ? ', all in the background' : ''}.`, 'Close tabs/windows you are not using, or restart the app.', { file: g.path, location: { type: 'file', path: g.path }, actions: ['openActivity', 'reveal'] });
   }
   const seen = new Set();
   for (const [k, label, why] of HEAVY) {
     const hit = procs.filter((p) => lc(p.name + ' ' + (p.path || '')).includes(k));
     if (!hit.length || seen.has(label)) continue; seen.add(label);
     const mem = hit.reduce((a, p) => a + (p.memMB || 0), 0);
-    sp(mem > 300 ? 'low' : 'info', 'heavy|' + label, `${label} is running in the background`, `${why} Using ${Math.round(mem)} MB right now.`, 'Close it from the tray, or stop it starting with Windows.', { file: hit[0].path, location: { type: 'file', path: hit[0].path }, actions: ['reveal'] });
+    sp(mem > 300 ? 'low' : 'info', 'heavy|' + label, `${label} is running in the background`, `${why} Using ${Math.round(mem)} MB right now.`, 'Close it from the tray, or stop it starting with Windows.', { file: hit[0].path, location: { type: 'file', path: hit[0].path }, actions: ['openStartupApps', 'reveal'] });
   }
   const runMem = {};
   for (const p of procs) if (p.path) runMem[lc(p.path)] = (runMem[lc(p.path)] || 0) + (p.memMB || 0);
@@ -646,7 +646,7 @@ function analyzePerf(raw, procs, autoruns, add) {
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot and sits in memory afterwards.', 'Task Manager › Startup apps: disable the ones you don\'t need right away.', { actions: ['openStartupApps'] });
   else if (login.length > 7) sp('low', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot a little.', 'Disable the ones you don\'t need in Task Manager › Startup apps.', { actions: ['openStartupApps'] });
   const junk = raw.junk || []; const junkMB = junk.reduce((a, j) => a + j.mb, 0);
-  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of temporary and cache files`, 'Mostly harmless, but it takes up disk space.', 'Use "Clean safe items" on the Speed page, or see what\'s using space.', { actions: ['space'] });
+  if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of temporary and cache files`, 'Mostly harmless, but it takes up disk space.', 'Press Clean up to pick what to clean, or see what\'s using space.', { actions: ['clean', 'space'] });
   if (procs.length > 320) sp('low', 'proccount', `${procs.length} processes running`, 'A clean Windows 11 runs about 120–180. Background apps add up.', 'Look through the Apps page for things you don\'t need.');
   for (const g of s.gpus || []) {
     if (!g.driverDate || /microsoft|basic/i.test(g.name || '')) continue;

@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('wt', {
   trust: inv('wt:trust'), disableAuto: inv('wt:disableAuto'), fix: inv('wt:fix'), kill: inv('wt:kill'), quarantineFile: inv('wt:quarantineFile'),
   defender: inv('wt:defender'), onDefender: on('wt:defenderResult'), vt: inv('wt:vt'),
   reveal: inv('wt:reveal'), openDir: inv('wt:openDir'), regedit: inv('wt:regedit'), open: inv('wt:open'),
-  mp: inv('wt:mp'), clean: inv('wt:clean'), quarantine: inv('wt:quarantine'), restore: inv('wt:restore'),
+  mp: inv('wt:mp'), clean: inv('wt:clean'), cleanList: inv('wt:cleanList'), cleanRun: inv('wt:cleanRun'), quarantine: inv('wt:quarantine'), restore: inv('wt:restore'),
   deleteQ: inv('wt:deleteQ'), undo: inv('wt:undo'), uninstall: inv('wt:uninstall'), outdated: inv('wt:outdated'), space: inv('wt:space'), trashItem: inv('wt:trashItem'), emptyTrash: inv('wt:emptyTrash'), upgrade: inv('wt:upgrade'), icon: inv('wt:icon'),
   perf: inv('wt:perf'), onPerf: on('wt:perfSample'),
   schedule: inv('wt:schedule'), onAutoScan: on('wt:autoScan'),

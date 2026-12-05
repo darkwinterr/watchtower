@@ -170,7 +170,7 @@ const ACT = {
   resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
   disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
   openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
-  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], space: ['See what\'s using space', 'folder'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], space: ['See what\'s using space', 'folder'], clean: ['Clean up…', 'check'], openActivity: ['Open Task Manager', 'cpu'],
   openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStorage: ['Open Storage settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
 };
 const CONFIRM = {
@@ -223,7 +223,7 @@ const CAT_ADVICE = {
 const CAT_FIRST = ['paste', 'stealer', 'secret', 'browser', 'extension', 'cert', 'account', 'defender', 'system', 'speed'];
 const SPEED_ADVICE = [
   [/^disk/, "Yes. A nearly full disk slows everything down, and Windows and macOS need free space for updates and memory.", "Press \"See what's using space\" to find the biggest folders and files. Usually the quickest wins are emptying the Trash or Recycle Bin, clearing old Downloads, moving big videos to a USB drive or the cloud, and uninstalling big games or apps you no longer use."],
-  [/^junk/, "No. It's only space, and most of it refills as you use your apps.", "Press \"Clean safe items\" on the Speed page, or \"See what's using space\" to see exactly where it is."],
+  [/^junk/, "No. It's only space, and most of it refills as you use your apps.", "Press \"Clean up\" to pick what to clean, like temp files, browser caches and the Recycle Bin. \"See what's using space\" shows exactly where it is."],
   [/^ram$/, "Only a little. Lots of open apps and browser tabs fill memory, and that is normal.", "Close apps and tabs you aren't using. The Apps page shows which use the most memory."],
   [/^ramsize/, "It's not a fault, the PC just has little memory for today's apps and browsers.", "Keep fewer apps and tabs open. If the PC lets you add RAM, going to 16 GB is the biggest speed upgrade."],
   [/^commit/, "Yes. When virtual memory runs out, apps freeze or close without warning.", "Close some programs now. Then make sure the page file is set to \"Automatically manage\" in System › Advanced system settings › Performance › Advanced."],
@@ -242,7 +242,7 @@ const SPEED_ADVICE = [
   [/^gpu\|/, "Not a problem, just an old driver.", "Get the latest driver from NVIDIA, AMD or Intel (or the PC maker\\'s website) for better game performance and fixes."],
 ];
 function adviceFor(f) {
-  if (f.cat === 'speed') { const h = SPEED_ADVICE.find(([re]) => re.test(f.key || '')); if (h) { const m = (x) => (isMac() ? x.replace(/Windows and macOS need/g, 'macOS needs').replace(/ or Recycle Bin/g, '').replace(/The Apps page/g, 'The Apps page').replace(/Startup page/g, 'Startup page') : x.replace(/Trash or Recycle Bin/g, 'Recycle Bin').replace(/Windows and macOS need/g, 'Windows needs')); return { fine: m(h[1]), todo: m(h[2]), speed: true }; } }
+  if (f.cat === 'speed') { const h = SPEED_ADVICE.find(([re]) => re.test(f.key || '')); if (h) { const m = (x) => (isMac() ? x.replace(/Windows and macOS need/g, 'macOS needs').replace(/ or Recycle Bin/g, '').replace(/the Recycle Bin/g, 'the Trash').replace(/press End process/g, 'press End process or quit it from the Dock').replace(/Open Power settings/g, 'Open Power settings (Battery)').replace(/The Apps page/g, 'The Apps page').replace(/Startup page/g, 'Startup page') : x.replace(/Trash or Recycle Bin/g, 'Recycle Bin').replace(/Windows and macOS need/g, 'Windows needs')); return { fine: m(h[1]), todo: m(h[2]), speed: true }; } }
   const text = [f.title, f.summary, ...(f.reasons || [])].join(' ');
   const hit = CAT_FIRST.includes(f.cat) ? null : ADVICE.find(([re]) => re.test(text));
   let [fine, todo] = hit ? hit.slice(1) : CAT_ADVICE[f.cat] || ['Sometimes. Watchtower shows everything unusual, not only viruses.', 'Read why it was flagged above. If you recognise it, press I trust this. If not, Check with Defender before removing anything.'];
@@ -284,9 +284,9 @@ function findingHtml(f, compact = false) {
       ${defChip(f.file)}
       ${f.reasons && f.reasons.length > 1 ? `<ul class="reasons">${f.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       <p class="why">${esc(f.fix && f.fix !== f.why ? f.fix : f.why || '')}</p>
-      ${f.cat === 'speed' && f.sev === 'info' ? '' : adviceHtml(f)}
+      ${adviceHtml(f)}
       ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
-      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : ACT[a][0]}</button>` : '')).join('')}
+      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : a === 'openActivity' && isMac() ? 'Open Activity Monitor' : ACT[a][0]}</button>` : '')).join('')}
         <button class="btn sm" data-act="trust">${f.cat === 'speed' ? (f.trusted ? 'Show this tip again' : `${ico('check')}Hide this tip`) : f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
     </div></div></div></div>`;
 }
@@ -300,6 +300,7 @@ async function runFinding(a, f, btn) {
   if (a === 'removeThreats') return busy(btn, async () => report(await wt.mp('remove')));
   if (a === 'updateSigs') return busy(btn, async () => report(await wt.mp('update')));
   if (a === 'space') return go('space');
+  if (a === 'clean') return go('clean');
   if (a.startsWith('open')) return report(await wt.open(a), 'Opened.');
   const r = await busy(btn, () => wt.fix(a, f.id));
   report(r);
@@ -518,9 +519,9 @@ PAGES.speed = () => {
   return head('Speed', `What is slowing this ${PCNAME()} down right now, and what to do about it.`, r ? `<button class="btn" data-act="open" data-w="openStartupApps">${ico('rocket')} ${isMac() ? 'Login Items' : 'Startup apps'}</button>` : '') + dashLive() +
   `<div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>Tips for this PC</h2></div><div class="list fill">${!r ? '<div class="empty">Run a scan to get tips.</div>' : sp.length ? sp.map((f) => findingHtml(f, true)).join('') : `<div class="empty"><div class="okmark">${ico('check')}</div><div class="big">No slowdowns found</div></div>`}</div></div>
     <div class="card s5"><div class="pad" style="padding-bottom:4px"><h2>Busiest right now <span class="live">live</span></h2></div><div class="fill"><table class="tbl"><thead><tr><th>Process</th><th class="r">CPU</th><th class="r">Memory</th><th class="r">GPU</th></tr></thead><tbody id="liveTop">${liveTopRows()}</tbody></table></div></div></div>` +
-  (p ? `<div class="grid row-eq"><div class="card pad s6"><h2>Space you can free<span class="grow"></span><button class="btn sm primary" data-act="clean">Clean safe items</button></h2><div class="fill">
+  (p ? `<div class="grid row-eq"><div class="card pad s6"><h2>Space you can free<span class="grow"></span><button class="btn sm primary" data-act="clean">Clean up…</button></h2><div class="fill">
       ${(p.junk || []).filter((j) => j.mb > 0).sort((a, b) => b.mb - a.mb).map((j) => `<div class="chk">${sevDot(j.cleanable ? 'ok' : 'info')}<div style="min-width:0"><div>${esc(j.name)}</div><div class="path ell">${esc(j.path)}</div></div><span class="d num">${fmtMB(j.mb)}<br><span class="faint">${j.cleanable ? 'safe to clean' : 'managed by its app'}</span></span></div>`).join('')}
-      </div><div class="foot sub">${isMac() ? '"Clean" only empties crash reports and Xcode build data older than a day. Caches and the Trash are left alone.' : '"Clean" only empties temp files, crash dumps and error reports older than a day. Caches are left to their apps.'}</div></div>
+      </div><div class="foot sub">"Clean up" lets you pick what to clean: temp files, caches, logs, the ${isMac() ? 'Trash' : 'Recycle Bin'} and more. Your own files are never touched.</div></div>
     <div class="card pad s6"><h2>Drives & settings</h2><div class="fill">
       ${(p.disks || []).map((d) => { const used = 100 - (d.freeGB / d.sizeGB) * 100; return `<div style="margin-bottom:12px"><div class="split"><b>${esc(d.drive)} ${esc(d.label)}</b><span class="right sub num">${d.freeGB} GB free of ${d.sizeGB} GB</span></div><div class="bar ${used > 92 ? 'bad' : used > 80 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${used}%"></i></div></div>`; }).join('')}
       <div class="kv" style="margin-top:6px">${(p.physical || []).map((d) => `<span>${esc(d.media)} · ${esc(d.bus)}</span><span>${esc(d.name)} · ${esc(d.health)}</span>`).join('')}
@@ -688,7 +689,7 @@ const TRASHNAME = () => (isMac() ? 'Trash' : 'Recycle Bin');
 // Plain-words notes for folders people find and wonder about.
 const SPACE_HINTS = [
   [/[\\/]AppData$/i, 'Settings and caches of your apps. Don\'t delete folders in here by hand: uninstall the app, or use Clean.'],
-  [/[\\/]AppData[\\/]Local[\\/]Temp$/i, 'Temporary files. "Clean safe items" on the Speed page empties the old ones.'],
+  [/[\\/]AppData[\\/]Local[\\/]Temp$/i, 'Temporary files. "Clean up" empties the old ones.'],
   [/[\\/]NVIDIA([\\/]DXCache|[\\/]GLCache)?$|[\\/]D3DSCache$|[\\/]AMD[\\/]DxCache$/i, 'Graphics shader cache. Safe to clear: games rebuild it, so the first load after may be slower.'],
   [/[\\/]Packages$/i, 'Data of Microsoft Store apps. Remove the app itself to free this.'],
   [/[\\/]Roblox$/i, 'Roblox, its recordings or its cache.'],
@@ -747,7 +748,7 @@ PAGES.space = () => {
   <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('folder')} Biggest folders in your home folder</h2></div><div class="sptree">${spaceRows(D.root, 0, max)}</div></div>
     <div class="card pad s5"><h2>${ico('check')} Quick wins</h2>
       <div class="chk">${sevDot(D.recycle > 1073741824 ? 'low' : 'ok')}<div class="grow"><div>${TRASHNAME()}</div><div class="faint" style="font-size:12.5px">Deleted files still use space until it's emptied.</div></div><span class="d num">${GB(D.recycle || 0)}</span>${D.recycle > 0 ? `<button class="btn sm" data-act="spEmpty">Empty</button>` : ''}</div>
-      <div class="chk">${sevDot(junkMB > 2000 ? 'low' : 'ok')}<div class="grow"><div>Old temporary files</div><div class="faint" style="font-size:12.5px">Temp files, crash dumps and error reports older than a day.</div></div><span class="d num">${junkMB ? fmtMB(junkMB) : '—'}</span><button class="btn sm" data-act="clean">Clean</button></div>
+      <div class="chk">${sevDot(junkMB > 2000 ? 'low' : 'ok')}<div class="grow"><div>Old temporary files</div><div class="faint" style="font-size:12.5px">Temp files, crash dumps and error reports older than a day.</div></div><span class="d num">${junkMB ? fmtMB(junkMB) : '—'}</span><button class="btn sm" data-act="clean">Clean up…</button></div>
       <div class="chk">${sevDot('info')}<div class="grow"><div>${isMac() ? 'Storage recommendations' : 'Storage Sense'}</div><div class="faint" style="font-size:12.5px">${isMac() ? 'macOS can store files in iCloud and empty the Trash automatically.' : 'Windows can clear temp files and old downloads automatically.'}</div></div><button class="btn sm" data-act="open" data-w="openStorage">Open</button></div></div></div>
   <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('list')} Biggest files</h2></div>
       ${(D.files || []).length ? `<div class="scroll"><table class="tbl"><tbody>${D.files.map((f) => `<tr><td class="ell" style="max-width:420px" title="${esc(f.path)}"><b>${esc(f.path.split(/[\\/]/).pop())}</b><div class="path ell">${esc(relHome(f.path))}</div>${spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')) ? `<div class="sphint" style="padding:2px 0 0">${esc(spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')))}</div>` : ''}</td><td class="r num">${GB(f.bytes)}</td>
@@ -756,6 +757,37 @@ PAGES.space = () => {
       ${!S.res ? needScanInline() : apps.length ? `<div class="scroll"><table class="tbl"><tbody>${apps.map((a) => `<tr><td class="ell" style="max-width:220px"><b>${esc(a.name)}</b><div class="faint" style="font-size:12px">${esc(a.publisher || '')}</div></td><td class="r num">${fmtMB(a.sizeMB)}</td><td>${a.uninstall || (isMac() && /\.app$/.test(a.location || '')) ? `<button class="btn sm danger" data-act="uninstall" data-n="${esc(a.name)}">${isMac() ? 'Trash' : 'Uninstall'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No app over 300 MB.</div>'}</div></div>`;
 };
 const needScanInline = () => '<div class="empty">Run a scan to see app sizes.<div style="margin-top:12px"><button class="btn sm primary" data-act="scan">Scan now</button></div></div>';
+
+// ------------------------------------------------------------------ Clean up: the user picks what to clean
+const CLGROUPS = [['safe', 'Safe to clean', 'Leftovers nothing needs. Recommended.'], ['browser', 'Browser caches', 'Saved copies of websites. You stay signed in; sites load a little slower the first time after.'],
+  ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
+function clLoad() {
+  if (S.cl && S.cl.loading) return;
+  S.cl = { loading: true, sel: new Set(), items: [] };
+  wt.cleanList().then((r) => { const items = (r && r.items) || []; S.cl = { loading: false, items, sel: new Set(items.filter((i) => i.on).map((i) => i.id)), err: r && !r.ok ? r.msg : '' }; if (S.page === 'clean') softRender(); });
+}
+PAGES.clean = () => {
+  if (!S.cl) clLoad();
+  const C = S.cl;
+  const top = head('Clean up', `Pick what to clean. Everything here is safe to remove: temporary files, caches, logs and reports. Your own files, settings and passwords are never touched.`,
+    `<button class="btn" data-page="space">What's using space</button><button class="btn" data-act="clRefresh"${C.loading || C.running ? ' disabled' : ''}>Measure again</button>`);
+  if (C.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring what can be cleaned…</div>This takes a few seconds. Nothing is deleted yet.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
+  if (C.result) {
+    const R = C.result;
+    return top + `<div class="grid"><div class="card pad s12 clresult"><div class="okmark">${ico('check')}</div><h1>Freed ${GB(R.freed || 0)}</h1>
+      <div class="clres">${(R.results || []).map((r) => `<div class="chk">${sevDot(r.freed > 0 ? 'ok' : 'info')}<div class="grow"><div>${esc(r.name)}</div>${r.note ? `<div class="faint" style="font-size:12.5px">${esc(r.note)}</div>` : ''}</div><span class="d num">${GB(r.freed || 0)}</span></div>`).join('')}</div>
+      <p class="faint" style="font-size:12.5px;margin:12px 0 0">Caches fill up again as you use your apps. That's normal and nothing to worry about.</p>
+      <div class="split" style="margin-top:14px;justify-content:center"><button class="btn primary" data-act="clRefresh">Done</button></div></div></div>`;
+  }
+  const sel = C.items.filter((i) => C.sel.has(i.id) && !i.blocked); const total = sel.reduce((t, i) => t + i.bytes, 0);
+  const row = (i) => `<label class="clrow ${i.blocked ? 'off' : ''}"><input type="checkbox" data-act="clPick" data-id="${esc(i.id)}"${C.sel.has(i.id) && !i.blocked ? ' checked' : ''}${i.blocked || C.running ? ' disabled' : ''}>
+    <div class="grow"><b>${esc(i.name)}</b><span>${esc(i.desc)}</span>${i.blocked ? `<span class="warnline">${esc(i.blocked)}</span>` : ''}</div><b class="num">${i.bytes ? GB(i.bytes) : '—'}</b></label>`;
+  const groups = CLGROUPS.map(([g, title, sub]) => { const items = C.items.filter((i) => i.group === g); if (!items.length) return '';
+    return `<div class="clgroup"><div class="clhead"><h2>${typeof title === 'function' ? title() : title}</h2><span class="faint">${esc(sub)}</span>${items.length > 1 ? `<button class="btn sm ghost" data-act="clAll" data-g="${g}"${C.running ? ' disabled' : ''}>${items.filter((i) => !i.blocked).every((i) => C.sel.has(i.id)) ? 'None' : 'All'}</button>` : ''}</div>${items.map(row).join('')}</div>`; }).join('');
+  return top + `<div class="card pad clbar"><div class="grow"><b>${sel.length ? `${sel.length} selected · ${GB(total)}` : 'Nothing selected'}</b><span class="faint">Cleaning frees disk space. It makes the biggest difference when your disk is nearly full.</span></div>
+      <button class="btn primary" data-act="clRun"${!sel.length || C.running ? ' disabled' : ''}>${C.running ? 'Cleaning…' : 'Clean selected'}</button></div>
+    <div class="card pad">${groups}</div>`;
+};
 
 PAGES.quarantine = () => {
   const q = S.q || { items: [], disabled: [] };
@@ -1023,9 +1055,17 @@ document.addEventListener('click', async (e) => {
       await busy(a, async () => report(await wt.mp(d.k, d.t)));
       break;
     }
-    case 'clean': {
-      if (!(await confirmBox('Clean temporary files?', 'Empties your Temp folder, crash dumps and Windows error reports (files older than a day). Files in use are skipped.', 'Clean', false))) break;
-      await busy(a, async () => report(await wt.clean())); break;
+    case 'clean': go('clean'); break;
+    case 'clRefresh': S.cl = null; clLoad(); softRender(); break;
+    case 'clPick': if (a.checked) S.cl.sel.add(d.id); else S.cl.sel.delete(d.id); softRender(); break;
+    case 'clAll': { const items = S.cl.items.filter((i) => i.group === d.g && !i.blocked); const all = items.every((i) => S.cl.sel.has(i.id)); for (const i of items) { if (all) S.cl.sel.delete(i.id); else S.cl.sel.add(i.id); } softRender(); break; }
+    case 'clRun': {
+      const C = S.cl; const ids = C.items.filter((i) => C.sel.has(i.id) && !i.blocked).map((i) => i.id); if (!ids.length) break;
+      if (ids.includes('trash') && !(await confirmBox(`Empty the ${TRASHNAME()} too?`, `Everything in the ${TRASHNAME()} is deleted for good. This can't be undone.`, 'Clean and empty'))) break;
+      C.running = true; softRender();
+      const r = await wt.cleanRun(ids); C.running = false;
+      if (r && r.ok) { C.result = r; if (S.res && S.res.perf) S.res.perf.junkMB = 0; } else report(r);
+      softRender(); break;
     }
     case 'kill': if (await confirmBox(`End ${d.n}?`, `Process ${d.pid} will be closed. Unsaved work in it will be lost.`, 'End process')) report(await wt.kill(+d.pid)); break;
     case 'killApp': {

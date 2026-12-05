@@ -25,6 +25,7 @@ if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.ex
 const engine = require('./engine/engine');
 const updates = require('./engine/updates');
 const space = require('./engine/space');
+const cleaner = require('./engine/cleaner');
 const bg = require('./background');
 const update = require('./update');
 const installer = WIN && MODE !== 'app' ? require('./installer') : null;
@@ -301,13 +302,14 @@ const OPENERS = MAC ? {
   openProfiles: ['uri', XS + 'com.apple.preferences.configurationprofiles'], openLoginItems: ['uri', XS + 'com.apple.LoginItems-Settings.extension'], openStartupApps: ['uri', XS + 'com.apple.LoginItems-Settings.extension'],
   openStorage: ['uri', XS + 'com.apple.settings.Storage'], openPower: ['uri', XS + 'com.apple.preference.battery'],
   openPrivacyCam: ['uri', XS + 'com.apple.preference.security?Privacy_Camera'], openPrivacyMic: ['uri', XS + 'com.apple.preference.security?Privacy_Microphone'], openPrivacyLoc: ['uri', XS + 'com.apple.preference.security?Privacy_LocationServices'],
+  openActivity: ['path', ['/System/Applications/Utilities/Activity Monitor.app', '/Applications/Utilities/Activity Monitor.app']],
   openKeychain: ['path', ['/System/Applications/Utilities/Keychain Access.app', '/System/Library/CoreServices/Applications/Keychain Access.app']], openApps: ['path', ['/Applications']],
 } : {
   openSecurity: ['uri', 'windowsdefender:'], openFirewall: ['mmc', 'wf.msc'], openServices: ['mmc', 'services.msc'], openTasks: ['mmc', 'taskschd.msc'],
   openUsers: ['uri', 'ms-settings:otherusers'], openCerts: ['mmc', 'certlm.msc'], openPower: ['uri', 'ms-settings:powersleep'], openStartupApps: ['uri', 'ms-settings:startupapps'],
   openPrivacyCam: ['uri', 'ms-settings:privacy-webcam'], openPrivacyMic: ['uri', 'ms-settings:privacy-microphone'], openPrivacyLoc: ['uri', 'ms-settings:privacy-location'], openStorage: ['uri', 'ms-settings:storagesense'],
   openGaming: ['uri', 'ms-settings:gaming-gamemode'], openGraphics: ['uri', 'ms-settings:display-advancedgraphics'], openApps: ['uri', 'ms-settings:appsfeatures'],
-  openUpdates: ['uri', 'ms-settings:windowsupdate'], openUAC: ['path', [path.join(SYS32, 'UserAccountControlSettings.exe')]],
+  openUpdates: ['uri', 'ms-settings:windowsupdate'], openActivity: ['path', [path.join(SYS32, 'Taskmgr.exe')]], openUAC: ['path', [path.join(SYS32, 'UserAccountControlSettings.exe')]],
 };
 handle('wt:open', (what) => {
   const o = OPENERS[str(what)]; if (!o) return { ok: false, msg: 'Not available on this system.' };
@@ -325,6 +327,13 @@ handle('wt:mp', async (kind, type) => {
   return { ok: false, msg: 'Unknown Defender action.' };
 });
 handle('wt:clean', () => engine.cleanJunk());
+handle('wt:cleanList', () => (DEMO ? DEMO.__cleanList || { ok: true, items: [] } : cleaner.list(engine.PS)));
+let cleaning = false;
+handle('wt:cleanRun', async (ids) => {
+  if (DEMO) return { ok: true, results: [], freed: 0 };
+  if (cleaning) return { ok: false, msg: 'Already cleaning.' };
+  cleaning = true; try { return await cleaner.clean(Array.isArray(ids) ? ids.map(String) : [], engine.PS); } finally { cleaning = false; }
+});
 handle('wt:quarantine', () => ({ items: engine.quarantineList(), disabled: engine.disabledList() }));
 handle('wt:restore', (id) => engine.restore(str(id)));
 handle('wt:deleteQ', (id) => engine.deleteQuarantined(str(id)));

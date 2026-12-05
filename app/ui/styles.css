@@ -373,3 +373,11 @@ h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
 .spdrive .mine,.splegend i.mine{background:#8fb8ff}.spdrive .rest,.splegend i.rest{background:#c39bff}.splegend i.free{background:rgb(255 255 255 / 18%)}
 .splegend{font-size:12.5px;color:var(--dim)}.splegend i{margin-left:14px;margin-right:6px}.splegend i:first-child{margin-left:0}
 .bar i.indet{width:35%;animation:indet 1.2s ease-in-out infinite}@keyframes indet{0%{margin-left:-35%}100%{margin-left:100%}}
+.clbar{display:flex;flex-direction:row;align-items:center;gap:16px;margin-bottom:14px;position:sticky;top:0;z-index:2}.clbar .grow{display:flex;flex-direction:column;gap:2px}.clbar .faint{font-size:12.5px}
+.clgroup+.clgroup{margin-top:18px}
+.clhead{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;flex-wrap:wrap}.clhead h2{margin:0}.clhead .faint{font-size:12.5px;flex:1}
+.clrow{display:flex;align-items:center;gap:14px;padding:11px 4px;border-top:1px solid var(--line);cursor:pointer}
+.clrow input{width:17px;height:17px;accent-color:#8fb8ff;flex:none;cursor:pointer}.clrow .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.clrow .grow span{font-size:12.5px;color:var(--dim)}.clrow .warnline{color:var(--medium)!important}.clrow>b{flex:none;min-width:70px;text-align:right}
+.clrow.off{cursor:default;opacity:.65}
+.clresult{text-align:center}.clresult h1{margin:6px 0 14px}.clresult .clres{max-width:560px;margin:0 auto;text-align:left}
