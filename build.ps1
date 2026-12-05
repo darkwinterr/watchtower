@@ -11,9 +11,15 @@ New-Item -ItemType Directory -Force $build, $dist | Out-Null
 # 1. Electron runtime
 $el = Join-Path $build 'electron'
 if (-not (Test-Path "$el\electron.exe")) {
-    $zip = Get-ChildItem "$env:LOCALAPPDATA\electron\Cache" -Recurse -Filter 'electron-v45.*-win32-x64.zip' | Sort-Object Name -Descending | Select-Object -First 1
-    if (-not $zip) { throw 'Electron 45 zip not found in the cache.' }
-    Expand-Archive -Force $zip.FullName $el
+    $npmDist = Join-Path $root 'node_modules\electron\dist'
+    $cache = "$env:LOCALAPPDATA\electron\Cache"
+    $zip = if (Test-Path $cache) { Get-ChildItem $cache -Recurse -Filter 'electron-v45.*-win32-x64.zip' | Sort-Object Name -Descending | Select-Object -First 1 }
+    if (-not $zip -and -not (Test-Path "$npmDist\electron.exe") -and (Test-Path (Join-Path $root 'node_modules\electron\install.js'))) {
+        Push-Location (Join-Path $root 'node_modules\electron'); node install.js; Pop-Location   # npm may have skipped the download script
+    }
+    if ($zip) { Expand-Archive -Force $zip.FullName $el }
+    elseif (Test-Path "$npmDist\electron.exe") { Copy-Item -Recurse $npmDist $el }
+    else { throw 'Electron 45 not found. Run "npm install" first.' }
 }
 Write-Host "Electron $(Get-Content "$el\version")"
 
