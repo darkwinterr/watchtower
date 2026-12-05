@@ -260,12 +260,53 @@ async function answer(buf) {
   count(name, '');
   const key = name + '|' + q.type; const hit = cache.get(key);
   if (hit && hit.exp > Date.now()) { const r = Buffer.from(hit.buf); r.writeUInt16BE(q.id, 0); return r; }
+  let old = stale.get(key);
+  if (old && Date.now() - old.at > 24 * 3600e3) { stale.delete(key); old = null; }
+  const withId = (b) => { const r = Buffer.from(b); r.writeUInt16BE(q.id, 0); return r; };
+  // The internet just dropped (Wi-Fi hiccup): answer from the last good reply straight away, and try to refresh it quietly.
+  if (old && Date.now() < netDownUntil) { lookupFresh(buf, name, key).catch(() => {}); return withId(staleCopy(old)); }
+  const fresh = lookupFresh(buf, name, key);
+  try {
+    // Don't make a site wait for a slow or dropped connection when there's a recent answer to give.
+    const r = old ? await Promise.race([fresh, new Promise((res) => setTimeout(() => res(null), 1500))]) : await fresh;
+    if (r) return withId(r);
+    netDownUntil = Date.now() + 15e3; fresh.catch(() => {}); return withId(staleCopy(old));
+  } catch (e) {
+    if (old) return withId(staleCopy(old));
+    note('Lookup failed: ' + e.message); return reply(q, buf, 2);   // SERVFAIL: nothing to fall back on
+  }
+}
+// Last good answers, kept for a day so sites you've visited keep working through short internet drops.
+// Separate from the cache above, which is emptied whenever settings change.
+const stale = new Map(); let netDownUntil = 0;
+const STALE_TTL = 30;   // seconds: reused answers are handed out briefly, so real ones replace them soon
+async function lookupFresh(buf, name, key) {
   try {
     const r = await forward(buf, name);
     if (cache.size > 8000) cache.clear();
     cache.set(key, { buf: Buffer.from(r), exp: Date.now() + minTtl(r) * 1000 });
-    r.writeUInt16BE(q.id, 0); return r;
-  } catch (e) { note('Lookup failed: ' + e.message); return reply(q, buf, 2); }  // SERVFAIL
+    if ((r[3] & 0x0f) === 0) {   // only successful answers are worth keeping
+      if (stale.size > 5000) { const cut = Date.now() - 24 * 3600e3; for (const [k, v] of stale) if (v.at < cut || stale.size > 4000) stale.delete(k); }
+      stale.set(key, { buf: Buffer.from(r), at: Date.now() });
+    }
+    netDownUntil = 0;
+    return r;
+  } catch (e) { netDownUntil = Date.now() + 15e3; throw e; }
+}
+// A copy of a kept answer with every TTL set short, so the computer asks again once the connection is back.
+function staleCopy(entry) {
+  const b = Buffer.from(entry.buf);
+  try {
+    const q = parseQuery(b); let o = q.qEnd;
+    const n = b.readUInt16BE(6) + b.readUInt16BE(8) + b.readUInt16BE(10);
+    for (let i = 0; i < n && o < b.length; i++) {
+      while (o < b.length) { const l = b[o]; if (l === 0) { o++; break; } if ((l & 0xc0) === 0xc0) { o += 2; break; } o += 1 + l; }
+      const type = b.readUInt16BE(o);
+      if (type !== 41) b.writeUInt32BE(STALE_TTL, o + 4);   // 41 = EDNS options record: its "TTL" field means something else
+      o += 10 + b.readUInt16BE(o + 8);
+    }
+  } catch { /* odd packet: hand it out as it is */ }
+  return b;
 }
 function truncateForUdp(r, query) {
   if (r.length <= (query.readUInt16BE(10) ? 1232 : 512)) return r;
