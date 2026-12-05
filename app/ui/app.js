@@ -184,6 +184,55 @@ const CONFIRM = {
   disableFwRule: (f) => ['Turn off this firewall rule?', `${f.fw && f.fw.name}\n\nThe program can no longer accept connections from the internet. You can turn it back on from More › Quarantine.`, 'Turn off'],
   disableAccount: (f) => ['Disable this account?', `"${f.account}" won't be able to sign in. Its files are kept, and you can re-enable it from More › Quarantine.`, 'Disable'],
 };
+// Plain-language help on every finding: when it's usually harmless (with something specific to check,
+// never a blanket "probably fine") and what to press. The first rule that matches wins.
+const ADVICE = [
+  [/wrong folder|one letter away/i, 'Only if the Where line shows C:\\Windows\\System32 or C:\\Windows\\SysWOW64. Then it\'s the real Windows program: press I trust this.', 'Anywhere else, treat it as malware: click Check with Defender, then Quarantine.'],
+  [/marked hidden/i, 'Often. Updaters from Google, Microsoft, Adobe and others hide their tasks on purpose. It\'s probably fine if the Signature line names a company you know and the file is in Program Files.', 'If you recognise the company, press I trust this. If not, use Disable startup: nothing is deleted and you can undo it.'],
+  [/hides among windows' own tasks/i, 'Rarely. Some drivers and older apps put tasks there, but malware does it to blend in.', 'Check the Signature line. If it isn\'t a company you know, use Disable startup and scan with Defender.'],
+  [/remote-control software|remote control/i, 'Yes, if you or someone you trust installed it on purpose (TeamViewer, AnyDesk, Chrome Remote Desktop, Parsec).', 'If you didn\'t install it, end it, uninstall it from More › Installed, and change your passwords from another device.'],
+  [/spyware|trojan|\bRAT\b/i, 'Very rarely. Sometimes a harmless app shares a name with known spyware.', 'Check with Defender and VirusTotal. If either finds something, Quarantine it and change your passwords from another device.'],
+  [/no longer exists|left over/i, 'Usually. It points to a file that\'s gone, most often left behind by an app you uninstalled.', 'Use Disable startup to clean it up. It can be undone.'],
+  [/process has exited|deletes itself/i, 'Often. Updaters and installers delete themselves when they finish.', 'Run a new scan. If it\'s gone, you don\'t need to do anything.'],
+  [/signature is broken|modified after signing/i, 'Rarely. A few apps patch themselves after an update, but malware also does this.', 'Check with Defender and VirusTotal. If you didn\'t just update the app, Quarantine it.'],
+  [/unsigned|not digitally signed|no verified publisher/i, 'Often. Many free tools, game mods and small apps aren\'t signed. It\'s fine if you recognise the name and installed it yourself.', 'Not sure? Click Check with Defender and VirusTotal. If both are clean and you know the app, press I trust this.'],
+  [/temp folder|downloads folder|appdata|public folder|root of/i, 'Sometimes. Installers and updaters run from these folders for a moment, and some apps live there.', 'If it keeps showing up or starts with your computer, Check with Defender. If you don\'t recognise it, Quarantine it.'],
+  [/internet address|connected to/i, 'Often. Games, chat apps, torrent clients and VPNs use unusual ports.', 'If you recognise the app, press I trust this. If not, end it and Check with Defender.'],
+];
+const CAT_ADVICE = {
+  paste: ['Yes, if you remember running it yourself, for example an install command from a project\'s official website (Spicetify, Scoop, Homebrew).', 'If a website or a message told you to paste it, for example to "verify you\'re human", treat it as an attack: run a Defender full scan and change your passwords from another device. Otherwise press I trust this.'],
+  stealer: ['Only if it\'s a Discord client mod you installed on purpose, like BetterDiscord or Vencord.', 'Otherwise Quarantine it, reinstall the app, change that account\'s password, and sign out of all other sessions.'],
+  secret: ['This only means a file\'s name looks like it holds passwords, codes or keys. Watchtower never opens it.', 'Move what\'s in it into a password manager, then delete the file. Anyone who gets into your computer would look there first.'],
+  browser: ['Often. Ad blockers, password managers and translation extensions need to read every site to work.', 'Remove any extension you don\'t use or don\'t recognise from your browser\'s extensions page.'],
+  extension: ['Often. Ad blockers, password managers and translation extensions need to read every site to work.', 'Remove any extension you don\'t use or don\'t recognise from your browser\'s extensions page.'],
+  cert: ['Sometimes. Antivirus, VPN, parental-control and work software add their own certificates.', 'If you don\'t recognise the name, remove it: it can let someone read your encrypted traffic.'],
+  account: ['Yes, if it\'s an account you or someone in your home created.', 'If you don\'t know who made it, use Disable account. It can be undone from More › Quarantine.'],
+  defender: ['Only if you turned this off on purpose, for example because you use another antivirus.', 'Otherwise open Windows Security and turn it back on.'],
+  system: ['Only if you changed this setting on purpose.', 'Otherwise open the setting with the button below and turn the protection back on.'],
+  hijack: ['Rarely. Some security, VPN or work-management software changes these settings.', 'If you don\'t recognise the change, use the reset button. It can be undone.'],
+  wmi: ['Rarely. A few management tools use this, but it\'s a favourite hiding place for malware.', 'If you don\'t recognise it, remove it and run a Defender full scan.'],
+  speed: ['This isn\'t a security problem, just something that slows your computer down.', 'Fix it if you want more speed. It\'s safe to leave it as it is.'],
+  network: ['Often. Games, chat apps and file sharing open ports and make connections.', 'If you recognise the app, press I trust this. If not, turn off the rule or end the app.'],
+};
+// Kinds of finding where the kind itself says more than any word in the text.
+const CAT_FIRST = ['paste', 'stealer', 'secret', 'browser', 'extension', 'cert', 'account', 'defender', 'system', 'speed'];
+function adviceFor(f) {
+  const text = [f.title, f.summary, ...(f.reasons || [])].join(' ');
+  const hit = CAT_FIRST.includes(f.cat) ? null : ADVICE.find(([re]) => re.test(text));
+  let [fine, todo] = hit ? hit.slice(1) : CAT_ADVICE[f.cat] || ['Sometimes. Watchtower shows everything unusual, not only viruses.', 'Read why it was flagged above. If you recognise it, press I trust this. If not, Check with Defender before removing anything.'];
+  if (isMac()) {   // no Defender on a Mac
+    const m = (s) => s.replace(/Click Check with Defender and VirusTotal/g, 'Click VirusTotal').replace(/Check with Defender and VirusTotal/g, 'VirusTotal').replace(/(click )?Check with Defender/gi, 'check it on VirusTotal').replace(/run a Defender full scan/g, 'check the file on VirusTotal').replace(/Windows Security/g, 'System Settings').replace(/Disable startup/g, 'Disable startup').replace(/Windows/g, 'macOS');
+    fine = m(fine); todo = m(todo);
+  }
+  return { fine, todo };
+}
+function adviceHtml(f) {
+  const d = f.file && S.def.get(f.file.toLowerCase());
+  const { fine, todo } = adviceFor(f);
+  const clean = d && d.status === 'clean' ? '<p class="ok">Microsoft Defender checked this file and found nothing, which makes a false alarm more likely.</p>' : '';
+  const bad = d && d.status === 'threat' ? '<p class="bad">Microsoft Defender says this file is a threat. It\'s not a false alarm: Quarantine it.</p>' : '';
+  return `<div class="advice"><div><b>${ico('check')}Could this be a false alarm?</b>${bad || `<p>${esc(fine)}</p>${clean}`}</div><div><b>${ico('shield')}What should I do?</b><p>${esc(bad ? 'Quarantine it, then run a Defender quick scan.' : todo)}</p></div></div>`;
+}
 function locText(l) {
   if (!l) return '';
   if (l.type === 'registry') return `${l.key}${l.value ? `  ›  ${l.value}` : ''}`;
@@ -209,6 +258,7 @@ function findingHtml(f, compact = false) {
       ${defChip(f.file)}
       ${f.reasons && f.reasons.length > 1 ? `<ul class="reasons">${f.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       <p class="why">${esc(f.fix && f.fix !== f.why ? f.fix : f.why || '')}</p>
+      ${f.cat === 'speed' && f.sev === 'info' ? '' : adviceHtml(f)}
       ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
       <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${ACT[a][0]}</button>` : '')).join('')}
         <button class="btn sm" data-act="trust">${f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
@@ -773,6 +823,7 @@ PAGES.settings = () => {
     <div class="set"><div class="grow"><b>Scheduled scans</b><span>${canS ? `Scans in the background, even when Watchtower is closed, and alerts you only if something new turns up.${st.lastAutoScan ? ` Last one: ${esc(ago(st.lastAutoScan))}.` : ''}` : S.info.portable ? 'Only in the installed version. The portable copy never sets anything up on the computer.' : 'Not available in this build.'}</span></div>
       ${seg('sched', st.autoScan, [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly']], !canS)}<input type="time" class="input timein" data-schedtime value="${esc(st.autoScanTime)}"${!canS || st.autoScan === 'off' ? ' disabled' : ''}></div>
     <div class="set"><div class="grow"><b>Check for updates</b><span>When Watchtower opens, ask GitHub whether a newer version is out. Nothing about your ${PCNAME()} is sent.</span></div><button class="btn sm" data-act="checkUpdate">Check now</button><div class="sw ${st.checkUpdates ? 'on' : ''}" data-set="checkUpdates"></div></div>
+    <div class="set"><div class="grow"><b>Tour</b><span>A one-minute walk through what each part of Watchtower does.</span></div><button class="btn sm" data-act="tour">Show the tour</button></div>
     <div class="set"><div class="grow"><b>Theme</b><span>Dark, light, or follow ${isMac() ? 'macOS' : 'Windows'}.</span></div>${seg('theme', st.theme, [['dark', 'Dark'], ['light', 'Light'], ['system', 'System']])}</div></div>
   <div class="card pad s6"><h2>Scanning</h2>
     ${sw('deep', 'Deep scan', 'Also checks loaded DLLs, recently dropped files and every signature. Takes about two minutes.')}
@@ -863,6 +914,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'sched': return setSchedule(d.v, S.settings.autoScanTime);
+    case 'tour': return startTour();
     case 'theme': S.settings = await wt.setSettings({ theme: d.v }); applySettings(); return softRender();
     case 'abOn': { if (S.abBusy) break; await abAct(async () => report(await busy(a, () => wt.ab.enable()))); abWatch(); break; }
     case 'abOff': {
@@ -930,6 +982,62 @@ function applySettings(themeOnly) {
   wt.perf(!!S.settings.liveOnStart);
 }
 
+// ------------------------------------------------------------------------------------------------ tour
+// Shown once on first launch (and from Settings › Show the tour): a spotlight on each part of the app.
+const TOUR = () => [
+  [null, 'Welcome to Watchtower', `A one-minute tour of what's where. Watchtower finds spyware, hidden startup programs and slowdowns that ${isMac() ? 'macOS' : 'Windows'}' own protection doesn't show you, and tells you how to fix each one.`],
+  ['#topScan', 'Start with a scan', 'Click here to scan. It takes 1 to 3 minutes and only looks: nothing on your computer changes until you press a button yourself.'],
+  ['[data-page="dashboard"]', 'Dashboard', 'Your security and speed scores out of 100, whether your antivirus and firewall are on, and the most important findings first.'],
+  ['[data-page="threats"]', 'Threats', 'Everything unusual the scan found. Red means look at it now, orange means worth a look, blue is usually harmless. Click one to see why it was flagged, whether it could be a false alarm, and what to do.'],
+  ['[data-page="startup"]', 'Startup', 'Everything that starts by itself with your computer. Turning off what you don\'t need makes start-up faster, and you can undo every change.'],
+  ['[data-page="speed"]', 'Speed', 'What\'s using your CPU, memory, disk and network right now, and junk files you can clean.'],
+  ['[data-page="adblock"]', 'Ad blocker', 'One switch blocks ads, trackers and scam sites in every browser and app on this computer. If a site breaks, allow it with one click from the live list.'],
+  [null, 'The buttons on a finding', `<b>End process</b> stops it for now. <b>Quarantine</b> removes it to a locked folder, and you can restore it. <b>Disable startup</b> is the safe choice when you're not sure: nothing is deleted. <b>I trust this</b> hides something you know is fine.`],
+  ['#moreBtn', 'More', 'Am I being watched?, Quarantine (bring back anything you removed), what changed since your last scan, and Settings, where you can replay this tour.'],
+];
+let tourStep = -1;
+function startTour() { tourStep = 0; drawTour(); }
+async function endTour() {
+  tourStep = -1; const t = $('.tour'); if (t) t.remove();
+  window.removeEventListener('resize', drawTour);
+  if (!S.settings.tourDone) S.settings = await wt.setSettings({ tourDone: true });
+}
+function drawTour() {
+  const steps = TOUR(); if (tourStep < 0) return;
+  let t = $('.tour');
+  if (!t) { t = document.createElement('div'); t.className = 'tour'; document.body.appendChild(t); window.addEventListener('resize', drawTour); }
+  const [sel, title, body] = steps[tourStep];
+  const el = sel && $(sel); const r = el && el.getBoundingClientRect();
+  const has = r && r.width > 0;
+  const last = tourStep === steps.length - 1;
+  t.innerHTML = `${has ? `<div class="spot" style="left:${r.left - 6}px;top:${r.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px"></div>` : '<div class="dim"></div>'}
+    <div class="tcard" role="dialog" aria-label="${esc(title)}"><div class="tstep">${tourStep + 1} of ${steps.length}</div><h3>${esc(title)}</h3><p>${body}</p>
+    <div class="row"><button class="btn sm ghost" data-tour="skip">${last ? '' : 'Skip tour'}</button><span class="grow"></span>${tourStep ? '<button class="btn sm" data-tour="back">Back</button>' : ''}<button class="btn sm primary" data-tour="next">${last ? 'Done' : 'Next'}</button></div></div>`;
+  const c = $('.tcard', t); const cw = c.offsetWidth; const ch = c.offsetHeight;
+  if (has) {
+    const left = Math.max(12, Math.min(innerWidth - cw - 12, r.left + r.width / 2 - cw / 2));
+    const below = r.bottom + 16 + ch < innerHeight;
+    c.style.left = left + 'px'; c.style.top = (below ? r.bottom + 16 : Math.max(12, r.top - ch - 16)) + 'px';
+  } else { c.style.left = (innerWidth - cw) / 2 + 'px'; c.style.top = Math.max(60, (innerHeight - ch) / 2) + 'px'; }
+  const nb = $('[data-tour="next"]', t); if (nb) nb.focus();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tour]'); if (!b) return;
+  e.stopPropagation();
+  const steps = TOUR().length;
+  if (b.dataset.tour === 'skip') return endTour();
+  if (b.dataset.tour === 'back') tourStep = Math.max(0, tourStep - 1);
+  else if (tourStep >= steps - 1) return endTour();
+  else tourStep++;
+  drawTour();
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (tourStep < 0) return;
+  if (e.key === 'Escape') { e.preventDefault(); endTour(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); const b = $('[data-tour="next"]'); if (b) b.click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); const b = $('[data-tour="back"]'); if (b) b.click(); }
+}, true);
+
 // ------------------------------------------------------------------------------------------------ boot
 (async () => {
   [S.info, S.settings, S.res, S.trials, S.update] = await Promise.all([wt.info(), wt.settings(), wt.last(), wt.trials(), wt.updateInfo()]);
@@ -940,4 +1048,5 @@ function applySettings(themeOnly) {
   const mo = new MutationObserver(() => animateRings()); mo.observe($('#main'), { childList: true });
   if (S.settings.seenVersion !== S.info.version) { S.settings = await wt.setSettings({ seenVersion: S.info.version }); if (S.res) toast(`Watchtower ${S.info.version} is installed. See More › What's new.`, 'info'); }
   if (S.settings.scanOnStart) startScan();
+  if (!S.settings.tourDone && !S.info.demo) setTimeout(startTour, 600);   // after the first page has animated in
 })();

@@ -54,7 +54,7 @@ function gate() {
 const SFILE = path.join(engine.DATA, 'settings.json');
 const DEFAULTS = {
   deep: true, autoDefender: true, scanOnStart: false, liveOnStart: true, reduceMotion: false, glow: true, notify: true, trusted: [], seenVersion: '',
-  theme: 'dark', checkUpdates: true, autoScan: 'off', autoScanTime: '12:00', lastAutoScan: '',
+  theme: 'dark', checkUpdates: true, autoScan: 'off', autoScanTime: '12:00', lastAutoScan: '', tourDone: false,
 };
 const THEMES = ['dark', 'light', 'system'];
 let settings = { ...DEFAULTS };

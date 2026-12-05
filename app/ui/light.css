@@ -25,6 +25,7 @@ body.light .bar{background:rgba(20,28,45,0.08)}
 body.light .bar i{background:linear-gradient(90deg,rgba(20,28,45,0.5),#1d2737)}
 body.light:not(.noglow) .bar i{box-shadow:0 0 10px rgba(20,28,45,0.32)}
 body.light .find:hover{background:rgba(255,255,255,0.4)}
+body.light .advice>div{background:rgba(255,255,255,0.48)}
 body.light .ev{background:rgba(20,28,45,0.05)}
 body.light .tbl th{background:rgba(250,251,253,0.92)}
 body.light .tbl tbody tr:hover{background:rgba(255,255,255,0.44)}
@@ -38,6 +39,8 @@ body.light .sw.on{background:rgba(20,28,45,0.85)}
 body.light .scrim{background:rgba(20,28,45,0.14)}
 body.light .modal{background:rgba(250,251,253,0.94)}
 body.light .toast{background:rgba(250,251,253,0.95)}
+body.light .tour .spot{box-shadow:0 0 0 9999px rgba(5,6,9,.6),0 0 0 2px rgba(20,28,45,0.5),0 0 24px rgba(160,190,255,.35)}
+body.light .tour .tcard{background:rgba(250,251,253,0.96)}
 body.light{background:rgba(246,248,251,.62);border-color:rgba(20,28,45,.12)}
 body.light .logo{filter:drop-shadow(0 0 6px rgba(60,90,150,.25))}
 body.light .btn.primary{color:#fff}body.light .btn.primary:hover{background:#000}
