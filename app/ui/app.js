@@ -32,7 +32,7 @@ const I = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
   chev: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', sweep: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 11v6M14 11v6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
 };
 const ico = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n] || ''}</svg>`;
 const LOGO = '<img class="logo" src="icon.png" alt="">';
@@ -48,7 +48,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye'], ['adblock', 'Ad blocker', 'block']];
-const MORE = [['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
+const MORE = [['clean', 'Clean up', 'sweep'], ['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
