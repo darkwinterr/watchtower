@@ -196,7 +196,7 @@ const ACT = {
   resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
   disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
   openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
-  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], space: ['See what\'s using space', 'folder'], clean: ['Clean up…', 'check'], openActivity: ['Open Task Manager', 'cpu'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], openBackup: ['Open backup settings', 'shield'], openBattery: ['Open Battery settings', 'gear'], space: ['See what\'s using space', 'folder'], clean: ['Clean up…', 'check'], openActivity: ['Open Task Manager', 'cpu'],
   openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStorage: ['Open Storage settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
 };
 const CONFIRM = {
@@ -245,6 +245,12 @@ const CAT_ADVICE = {
   speed: ['This isn\'t a security problem, just something that slows your computer down.', 'Fix it if you want more speed. It\'s safe to leave it as it is.'],
   network: ['Often. Games, chat apps and file sharing open ports and make connections.', 'If you recognise the app, press I trust this. If not, turn off the rule or end the app.'],
 };
+// Help picked by the finding's key, before anything else: for findings whose wording alone can't pick the right help.
+const KEY_ADVICE = [
+  [/^backup-none|^tm-none/, 'Yes, if you already back up another way, like another backup app or a cloud drive that holds all your files. Then press Hide this.', 'Otherwise set one up: it takes a few minutes and runs by itself after that.'],
+  [/^backup-old|^tm-old/, 'Yes, if the backup drive is only unplugged for a while.', 'Connect the backup drive and leave it connected until the backup finishes.'],
+  [/^tm-auto/, 'Yes, if you start backups yourself and remember to.', 'Turn on "Back up automatically" in Time Machine settings.'],
+];
 // Kinds of finding where the kind itself says more than any word in the text.
 const CAT_FIRST = ['paste', 'stealer', 'secret', 'browser', 'extension', 'cert', 'account', 'defender', 'system', 'speed'];
 const SPEED_ADVICE = [
@@ -259,6 +265,7 @@ const SPEED_ADVICE = [
   [/^temp/, "Not if it's brief, like during a big download or game update. If it stays hot, the disk slows itself down.", "Make sure the vents aren't blocked. If it stays hot, clean the dust out or add an SSD heatsink."],
   [/^uptime|^reboot/, "Not a problem, just a reminder.", "Save your work and restart (not Shut down) when it suits you."],
   [/^power/, "Only if you want full speed. Power saving is fine on battery.", "Press \"Open Power settings\" and choose Balanced or Best performance while plugged in."],
+  [/^battery/, "No, batteries wear out with use. It just won't last as long between charges.", "Keep an eye on it. When it no longer gets you through the day, have the battery replaced by the maker or a repair shop. Heat and sitting at 100% all day wear it faster."],
   [/^throttle/, "Usually not: the CPU slows down on purpose when it's idle.", "If games or apps feel slow while it's busy, set Power mode to Best performance and check the fans aren't clogged with dust."],
   [/^cpu\|/, "Usually not. Apps are busy for a while when they start, update or sync.", "If it stays high and you don't need the app right now, close it or press End process. If you don't recognise it, look at the Threats page too."],
   [/^mem\|/, "Not really. Browsers and chat apps grow big over time, and it isn't harmful.", "Close tabs or windows you don't need, or restart the app to get the memory back."],
@@ -270,7 +277,8 @@ const SPEED_ADVICE = [
 function adviceFor(f) {
   if (f.cat === 'speed') { const h = SPEED_ADVICE.find(([re]) => re.test(f.key || '')); if (h) { const m = (x) => (isMac() ? x.replace(/Windows and macOS need/g, 'macOS needs').replace(/ or Recycle Bin/g, '').replace(/the Recycle Bin/g, 'the Trash').replace(/press End process/g, 'press End process or quit it from the Dock').replace(/Open Power settings/g, 'Open Power settings (Battery)').replace(/The Apps page/g, 'The Apps page').replace(/Startup page/g, 'Startup page') : x.replace(/Trash or Recycle Bin/g, 'Recycle Bin').replace(/Windows and macOS need/g, 'Windows needs')); return { fine: m(h[1]), todo: m(h[2]), speed: true }; } }
   const text = [f.title, f.summary, ...(f.reasons || [])].join(' ');
-  const hit = CAT_FIRST.includes(f.cat) ? null : ADVICE.find(([re]) => re.test(text));
+  // The first five ADVICE rules are written for system findings (Windows Update, UAC, Secure Boot), which CAT_FIRST would skip.
+  const hit = KEY_ADVICE.find(([re]) => re.test(f.key || '')) || (f.cat === 'system' ? ADVICE.slice(0, 5).find(([re]) => re.test(text)) : CAT_FIRST.includes(f.cat) ? null : ADVICE.find(([re]) => re.test(text)));
   let [fine, todo] = hit ? hit.slice(1) : CAT_ADVICE[f.cat] || ['Sometimes. Watchtower shows everything unusual, not only viruses.', 'Read why it was flagged above. If you recognise it, press I trust this. If not, Check with Defender before removing anything.'];
   if (isMac()) {   // no Defender on a Mac
     const m = (s) => s.replace(/Click Check with Defender and VirusTotal/g, 'Click VirusTotal').replace(/Check with Defender and VirusTotal/g, 'VirusTotal').replace(/(click )?Check with Defender/gi, 'check it on VirusTotal').replace(/run a Defender full scan/g, 'check the file on VirusTotal').replace(/Windows Security/g, 'System Settings').replace(/Disable startup/g, 'Disable startup').replace(/Windows/g, 'macOS');
@@ -312,7 +320,7 @@ function findingHtml(f, compact = false) {
       <p class="why">${esc(f.fix && f.fix !== f.why ? f.fix : f.why || '')}</p>
       ${adviceHtml(f)}
       ${f.location && locText(f.location) ? `<div class="ev"><span>Where</span><span>${esc(locText(f.location))}</span>${(f.evidence || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : (f.evidence || []).length ? `<div class="ev">${f.evidence.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : ''}
-      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : a === 'openActivity' && isMac() ? 'Open Activity Monitor' : ACT[a][0]}</button>` : '')).join('')}
+      <div class="acts">${acts.map((a) => (ACT[a] ? `<button class="btn sm ${['quarantine', 'kill', 'disableAutorun', 'removeWmi', 'removeExclusion', 'disableFwRule', 'disableAccount'].includes(a) ? 'danger' : ''}" data-act="f" data-a="${a}">${ico(ACT[a][1])}${a === 'openUpdates' && !isMac() ? 'Open Windows Update' : a === 'openActivity' && isMac() ? 'Open Activity Monitor' : a === 'openBackup' && isMac() ? 'Open Time Machine' : ACT[a][0]}</button>` : '')).join('')}
         <button class="btn sm" data-act="trust">${f.cat === 'speed' ? (f.trusted ? 'Show this tip again' : `${ico('check')}Hide this tip`) : f.trusted ? 'Stop trusting' : `${ico('check')}I trust this`}</button></div>
     </div></div></div></div>`;
 }
@@ -552,7 +560,7 @@ PAGES.speed = () => {
     <div class="card pad s6"><h2>Drives & settings</h2><div class="fill">
       ${(p.disks || []).map((d) => { const used = 100 - (d.freeGB / d.sizeGB) * 100; return `<div style="margin-bottom:12px"><div class="split"><b>${esc(d.drive)} ${esc(d.label)}</b><span class="right sub num">${d.freeGB} GB free of ${d.sizeGB} GB</span></div><div class="bar ${used > 92 ? 'bad' : used > 80 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${used}%"></i></div></div>`; }).join('')}
       <div class="kv" style="margin-top:6px">${(p.physical || []).map((d) => `<span>${esc(d.media)} · ${esc(d.bus)}</span><span>${esc(d.name)} · ${esc(d.health)}</span>`).join('')}
-        <span>${isMac() ? 'Power mode' : 'Power plan'}</span><span>${esc(p.power.plan || '—')}</span>${isMac() ? (p.power.battery ? `<span>Battery</span><span>${p.power.charge}% · ${p.power.onAC ? 'charging' : 'on battery'}</span>` : '') : `<span>Game Mode</span><span>${p.tweaks.gameMode ? 'On' : 'Off'}</span><span>GPU scheduling</span><span>${p.tweaks.hags ? 'On' : 'Off'}</span>`}
+        <span>${isMac() ? 'Power mode' : 'Power plan'}</span><span>${esc(p.power.plan || '—')}</span>${p.power.battery ? `<span>Battery</span><span>${p.power.charge != null ? `${p.power.charge}% · ${p.power.onAC ? 'charging' : 'on battery'}` : '—'}</span>${p.power.health ? `<span>Battery health</span><span>${p.power.health}% of original${p.power.cycles ? ` · ${p.power.cycles} cycles` : ''}${p.power.condition && !/normal|good/i.test(p.power.condition) ? ` · ${esc(p.power.condition)}` : ''}</span>` : ''}` : ''}${isMac() ? '' : `<span>Game Mode</span><span>${p.tweaks.gameMode ? 'On' : 'Off'}</span><span>GPU scheduling</span><span>${p.tweaks.hags ? 'On' : 'Off'}</span>`}
         ${isMac() ? '' : `<span>Pending restart</span><span>${p.pendingReboot ? 'Yes' : 'No'}</span>`}<span>RAM in use at scan</span><span>${p.ramPct}%</span></div></div>
       <div class="foot split">${isMac() ? '<button class="btn sm" data-page="space">What&#39;s using space</button><button class="btn sm" data-act="open" data-w="openPower">Battery</button><button class="btn sm" data-act="open" data-w="openStorage">Storage</button>' : '<button class="btn sm" data-page="space">What&#39;s using space</button><button class="btn sm" data-act="open" data-w="openPower">Power</button><button class="btn sm" data-act="open" data-w="openGaming">Game Mode</button><button class="btn sm" data-act="open" data-w="openGraphics">Graphics</button>'}</div></div></div>` : '');
 };

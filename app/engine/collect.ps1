@@ -382,6 +382,16 @@ if ($hf -and (-not $wuLast -or $hf.InstalledOn -gt $wuLast)) { $wuLast = $hf.Ins
 $wuUx = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 $wuAu = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 $out.winUpdate = [ordered]@{ last = (T $wuLast); pausedUntil = "$($wuUx.PauseUpdatesExpiryTime)"; service = "$((Get-Service wuauserv).StartType)"; noAuto = ($wuAu.NoAutoUpdate -eq 1) }
+# Backups: File History (it rewrites its catalog after every backup, so that file's date is the last backup)
+# and OneDrive folder backup (Desktop, Documents or Pictures moved into OneDrive, which keeps a copy in the cloud).
+$fhDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\FileHistory\Configuration'
+$fhCfg = Get-ChildItem -LiteralPath $fhDir -Filter 'Config*.xml' -ErrorAction SilentlyContinue | Select-Object -First 1
+$fhCat = Get-ChildItem -LiteralPath $fhDir -Filter 'Catalog*.edb' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$fhTarget = ''
+if ($fhCfg) { $fx = Get-Content -LiteralPath $fhCfg.FullName -Raw -ErrorAction SilentlyContinue; if ($fx -match '<TargetName>([^<]+)</TargetName>') { $fhTarget = $matches[1] } elseif ($fx -match '<TargetUrl>([^<]+)</TargetUrl>') { $fhTarget = $matches[1] } }
+$usf = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
+$odFolders = @(foreach ($k in @(@('Desktop', 'Desktop'), @('Personal', 'Documents'), @('My Pictures', 'Pictures'))) { if ("$($usf.($k[0]))" -match 'OneDrive') { $k[1] } })
+$out.backup = [ordered]@{ fileHistory = [bool]$fhCfg; fhLast = $(if ($fhCat) { T $fhCat.LastWriteTime } else { '' }); fhTarget = $fhTarget; oneDrive = @($odFolders) }
 
 P 'Checking firewall holes and remote access'
 $apps = @{}
@@ -547,6 +557,23 @@ $scheme = (powercfg /getactivescheme) -join ' '
 $overlay = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes').ActiveOverlayAcPowerScheme
 $bat = Get-CimInstance Win32_Battery | Select-Object -First 1
 $out.power = [ordered]@{ plan = $(if ($scheme -match '\(([^)]+)\)') { $matches[1] } else { $scheme }); overlay = "$overlay"; battery = [bool]$bat; onAC = (-not $bat) -or ($bat.BatteryStatus -ne 1); charge = $bat.EstimatedChargeRemaining }
+# Battery health: how much charge it holds now compared with new. WMI first; Windows' own battery report if WMI doesn't say.
+if ($bat) {
+    $design = 0; $full = 0; $cycles = 0
+    try { $design = [long](Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData -ErrorAction Stop | Select-Object -First 1).DesignedCapacity } catch {}
+    try { $full = [long](Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity -ErrorAction Stop | Select-Object -First 1).FullChargedCapacity } catch {}
+    try { $cycles = [int](Get-CimInstance -Namespace root\wmi -ClassName BatteryCycleCount -ErrorAction Stop | Select-Object -First 1).CycleCount } catch {}
+    if (-not ($design -gt 0 -and $full -gt 0)) {
+        $x = Join-Path $env:TEMP ('wt-battery-' + $PID + '.xml')
+        powercfg /batteryreport /xml /output $x 2>$null | Out-Null
+        if (Test-Path -LiteralPath $x) {
+            try { [xml]$r = Get-Content -LiteralPath $x -Raw; $b = @($r.BatteryReport.Batteries.Battery)[0]; $design = [long]$b.DesignCapacity; $full = [long]$b.FullChargeCapacity; if ([int]$b.CycleCount -gt 0) { $cycles = [int]$b.CycleCount } } catch {}
+            Remove-Item -LiteralPath $x -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if ($design -gt 0 -and $full -gt 0) { $out.power.health = [math]::Min(100, [math]::Round($full * 100 / $design)) }
+    if ($cycles -gt 0) { $out.power.cycles = $cycles }
+}
 $la = $env:LOCALAPPDATA
 $junkDefs = @(
     @{ name = 'Your temp files'; path = $env:TEMP; cleanable = $true }

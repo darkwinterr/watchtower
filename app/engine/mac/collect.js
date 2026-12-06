@@ -108,10 +108,25 @@ async function protection() {
     sh('/usr/bin/defaults', ['read', '/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info', 'CFBundleShortVersionString']),
     sh('/usr/bin/defaults', ['read', '/Library/Preferences/com.apple.SoftwareUpdate', 'AutomaticallyInstallMacOSUpdates']),
   ]);
+  const tm = await timeMachine();
   return {
     gatekeeper: /enabled/.test(gk.out + gk.err), sip: /enabled/.test(sip.out), filevault: /On/.test(fv.out), firewall: /enabled|State = [12]/i.test(fw.out),
-    stealth: /enabled|on/i.test(fwStealth.out), xprotect: xp.out.trim(), autoUpdate: au.code === 0 ? au.out.trim() === '1' : null,
+    stealth: /enabled|on/i.test(fwStealth.out), xprotect: xp.out.trim(), autoUpdate: au.code === 0 ? au.out.trim() === '1' : null, tm,
   };
+}
+// Time Machine: is a backup disk set up, does it back up by itself, and when did the last backup finish.
+// The settings file is readable without admin rights; tmutil fills in the date when the file doesn't have it.
+async function timeMachine() {
+  const x = (await sh('/usr/bin/plutil', ['-convert', 'xml1', '-o', '-', '/Library/Preferences/com.apple.TimeMachine.plist'])).out;
+  const configured = /<key>Destinations<\/key>\s*<array>\s*<dict>/.test(x);
+  const auto = /<key>AutoBackup<\/key>\s*<true\/>/.test(x);
+  let last = 0;
+  for (const m of x.matchAll(/<key>SnapshotDates<\/key>\s*<array>([\s\S]*?)<\/array>/g)) for (const d of m[1].matchAll(/<date>([^<]+)<\/date>/g)) last = Math.max(last, Date.parse(d[1]) || 0);
+  if (configured && !last) {
+    const lb = (await sh('/usr/bin/tmutil', ['latestbackup'], 10000)).out;
+    const m = lb.match(/(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})/); if (m) last = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  }
+  return { configured, auto, last: last ? new Date(last).toISOString() : null };
 }
 async function network() {
   const r = await sh('/usr/sbin/lsof', ['-nP', '-iTCP', '-iUDP'], 20000);
@@ -203,11 +218,32 @@ async function system() {
   try { const tmp = path.join(os.tmpdir(), 'wt-du.plist'); fs.writeFileSync(tmp, du.out); const j = await plist(tmp); fs.rmSync(tmp, { force: true }); if (j) physical = [{ name: j.MediaName || j.IORegistryEntryName || 'Internal disk', media: j.SolidState ? 'SSD' : 'Disk', bus: j.BusProtocol || '', health: j.SMARTStatus || 'Verified', sizeGB: Math.round((j.TotalSize || 0) / 1e9) }]; } catch { /* none */ }
   const lowPower = /lowpowermode\s+1/.test(pm.out);
   const onAC = /AC Power/.test(batt.out); const charge = +((batt.out.match(/(\d+)%/) || [])[1] || NaN);
+  const bh = Number.isNaN(charge) ? {} : await macBattery();
   return {
     system: { manufacturer: 'Apple', model, osName: `${prodName.out.trim()} ${prodVer.out.trim()}`, displayVersion: build.out.trim(), cpu: brand, cores: +cores, threads: +threads, ramTotalMB: Math.round(+mem / 1048576),
       gpus, uptimeDays: Math.round((os.uptime() / 86400) * 10) / 10 },
-    disks, physical, power: { plan: lowPower ? 'Low Power Mode' : 'Automatic', battery: !Number.isNaN(charge), onAC, charge: Number.isNaN(charge) ? null : charge, lowPower },
+    disks, physical, power: { plan: lowPower ? 'Low Power Mode' : 'Automatic', battery: !Number.isNaN(charge), onAC, charge: Number.isNaN(charge) ? null : charge, lowPower, ...bh },
   };
+}
+// Battery health the way System Settings › Battery shows it: Maximum Capacity, cycle count and Apple's condition
+// ("Normal" or "Service Recommended"). The raw battery readings fill in when macOS leaves something out (older Macs).
+async function macBattery() {
+  const out = {};
+  const sp = await sh('/usr/sbin/system_profiler', ['SPPowerDataType', '-json'], 20000);
+  try {
+    const info = (JSON.parse(sp.out).SPPowerDataType || []).map((x) => x.sppower_battery_health_info).find(Boolean) || {};
+    const max = parseInt(info.sppower_battery_health_maximum_capacity, 10); if (max > 0) out.health = Math.min(100, max);
+    if (+info.sppower_battery_cycle_count > 0) out.cycles = +info.sppower_battery_cycle_count;
+    if (info.sppower_battery_health) out.condition = String(info.sppower_battery_health);
+  } catch { /* no battery info */ }
+  if (out.health == null || out.cycles == null) {
+    const io = (await sh('/usr/sbin/ioreg', ['-rn', 'AppleSmartBattery'])).out;
+    const num = (k) => { const m = io.match(new RegExp(`"${k}" = (\\d+)`)); return m ? +m[1] : 0; };
+    const design = num('DesignCapacity'); const full = num('AppleRawMaxCapacity') || (num('MaxCapacity') > 100 ? num('MaxCapacity') : 0);
+    if (out.health == null && design > 0 && full > 0) out.health = Math.min(100, Math.round((full * 100) / design));
+    if (out.cycles == null && num('CycleCount') > 0) out.cycles = num('CycleCount');
+  }
+  return out;
 }
 function dirMB(p) {
   let t = 0; const st = [p]; let n = 0;
@@ -257,11 +293,19 @@ async function collect(opts = {}, onProgress = () => {}) {
     { name: 'XProtect (built-in antivirus)', ok: !!prot.xprotect, detail: prot.xprotect ? `Version ${prot.xprotect}` : 'Unknown' },
     { name: 'Automatic security updates', ok: prot.autoUpdate !== false, detail: prot.autoUpdate == null ? 'Default' : prot.autoUpdate ? 'On' : 'Off' },
   ];
+  const tm = prot.tm || {}; const tmAge = tm.last ? Math.floor((Date.now() - new Date(tm.last).getTime()) / 864e5) : null;
+  const tmAgo = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago');
+  protectionList.push({ name: 'Time Machine backups', ok: tm.configured && tmAge != null && tmAge <= 14, soft: !(tm.configured && tmAge != null && tmAge <= 14),
+    detail: !tm.configured ? 'Not set up' : tmAge != null ? 'Last backup ' + tmAgo(tmAge) : tm.auto ? 'Set up' : 'Set up · manual only' });
   const set = (path2) => ({ type: 'setting', path: path2 });
   if (!prot.gatekeeper) add({ cat: 'system', key: 'gk', sev: 'high', title: 'Gatekeeper is turned off', summary: 'Your Mac will open apps from anyone without checking them.', why: 'Malware installers often tell you to switch Gatekeeper off. Turn it back on with "sudo spctl --master-enable" in Terminal.', location: set('System Settings › Privacy & Security'), actions: ['openSecurity'] });
   if (!prot.sip) add({ cat: 'system', key: 'sip', sev: 'high', title: 'System Integrity Protection is off', summary: 'Programs can change protected parts of macOS.', why: 'SIP stops malware from modifying the system. It can only be turned off from Recovery mode, so if you did not do that yourself, take it seriously.', location: set('Recovery › Terminal › csrutil enable'), actions: [] });
   if (!prot.filevault) add({ cat: 'system', key: 'fv', sev: 'medium', title: 'FileVault is off', summary: 'Anyone with your Mac can read the disk without your password.', why: 'FileVault encrypts everything on the disk. Turn it on in Privacy & Security.', location: set('System Settings › Privacy & Security › FileVault'), actions: ['openFileVault'] });
   if (!prot.firewall) add({ cat: 'system', key: 'fw', sev: 'low', title: 'The firewall is off', summary: 'Incoming connections are not filtered.', why: 'Remote-access tools rely on reachable ports. The macOS firewall is off by default; turning it on is a cheap extra layer.', location: set('System Settings › Network › Firewall'), actions: ['openFirewall'] });
+  const tmLoc = set('System Settings › General › Time Machine');
+  if (!tm.configured) add({ cat: 'system', key: 'tm-none', sev: 'low', title: 'Time Machine isn\'t set up', summary: 'If your Mac is lost, stolen or its disk fails, there is no copy of your files to get back.', why: 'Time Machine backs up everything by itself, every hour, to an external drive or a network disk. If you back up another way (another backup app, or all your files are in iCloud Drive), you can hide this.', location: tmLoc, actions: ['openBackup'] });
+  else if (tmAge != null && tmAge > 14) add({ cat: 'system', key: 'tm-old', sev: tmAge > 30 ? 'medium' : 'low', title: `Last Time Machine backup was ${tmAge} days ago`, summary: 'Anything you changed since then has no backup.', why: 'Time Machine only backs up while its drive is connected (or the network disk is reachable). Plug it in and leave it connected for a while.', location: tmLoc, actions: ['openBackup'] });
+  else if (!tm.auto) add({ cat: 'system', key: 'tm-auto', sev: 'low', title: 'Time Machine only backs up when you ask it to', summary: 'Automatic backups are turned off.', why: 'Turn on "Back up automatically" so a fresh backup happens every hour while the drive is connected.', location: tmLoc, actions: ['openBackup'] });
   if (prot.autoUpdate === false) add({ cat: 'system', key: 'au', sev: 'low', title: 'Automatic macOS updates are off', summary: 'Security fixes are not installed automatically.', why: 'Most Mac malware relies on holes that updates already closed.', location: set('System Settings › General › Software Update'), actions: ['openUpdates'] });
 
   // ---- autoruns
@@ -349,6 +393,9 @@ async function collect(opts = {}, onProgress = () => {}) {
   const login = autoruns.filter((a) => a.kind.startsWith('Launch agent') && a.runAtLoad);
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} launch agents start when you log in`, 'Each one slows login and sits in memory.', 'Turn off the ones you don\'t need in Login Items & Extensions.', { actions: ['openLoginItems'] });
   for (const d of sys.disks) if (d.sizeGB && d.freeGB / d.sizeGB < 0.1) sp(d.freeGB / d.sizeGB < 0.05 ? 'high' : 'medium', 'disk', `Only ${d.freeGB} GB free on ${d.drive}`, 'macOS slows down badly when the disk is nearly full.', 'See what\'s using space to find the biggest folders and files, then empty the Trash.', { actions: ['space', 'openStorage'] });
+  const pw = sys.power;
+  const service = /service|replace/i.test(pw.condition || '');
+  if (pw.battery && (service || (pw.health > 0 && pw.health < 80))) sp(service || pw.health < 60 ? 'medium' : 'low', 'battery', service ? `macOS recommends servicing the battery${pw.health ? ` (${pw.health}% capacity)` : ''}` : `Battery holds ${pw.health}% of its original charge`, 'A worn battery runs out sooner, and macOS may slow the Mac down to stop it shutting off.' + (pw.cycles ? ` It has been through ${pw.cycles} charge cycles.` : ''), 'Apple suggests a new battery below 80%. Optimized Battery Charging slows further wear.', { actions: ['openBattery'] });
   if (sys.power.lowPower) sp(sys.power.onAC ? 'medium' : 'low', 'power', 'Low Power Mode is on', 'macOS is limiting performance to save energy.', 'Turn it off in System Settings › Battery.', { actions: ['openPower'] });
   if (sys.system.uptimeDays > 14) sp('low', 'uptime', `Your Mac hasn't restarted in ${Math.round(sys.system.uptimeDays)} days`, 'Updates wait for a restart, and memory leaks pile up.', 'Restart when it suits you.');
   const junkMB = jk.reduce((t, j) => t + j.mb, 0);

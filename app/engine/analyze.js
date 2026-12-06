@@ -185,6 +185,20 @@ function analyze(raw, opts = {}) {
       const on = /^on$/i.test(sys.bitlocker);
       protection.push({ name: 'Drive encryption', ok: on, soft: !on, detail: on ? 'On' : 'Off' });
     }
+    // Backups: File History, or Desktop/Documents kept in OneDrive. Other backup apps can't be seen, so this is never
+    // worse than "low", and the finding says to hide it if you back up another way.
+    const bk = raw.backup;
+    if (bk) {
+      const od = [].concat(bk.oneDrive || []).filter(Boolean); const fhAge = days(bk.fhLast);
+      const odOk = od.includes('Documents') || od.includes('Desktop');
+      const fhOk = bk.fileHistory && fhAge != null && fhAge <= 14;
+      const ago = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago');
+      protection.push({ name: 'Backups', ok: fhOk || odOk, soft: !(fhOk || odOk),
+        detail: fhOk ? 'File History · ' + ago(fhAge) : odOk ? 'OneDrive · ' + od.join(', ') : bk.fileHistory ? (fhAge == null ? 'File History has not run yet' : 'File History · ' + ago(fhAge)) : 'None found' });
+      const loc = { type: 'setting', path: 'Settings › Accounts › Windows backup' };
+      if (!bk.fileHistory && !odOk) add({ cat: 'system', key: 'backup-none', sev: 'low', title: 'No backup of your files found', summary: 'If the drive fails, the PC is stolen or ransomware locks your files, there is no copy to get them back from.', why: 'Watchtower looks for File History and OneDrive folder backup. If you back up another way (another backup app, Google Drive, an external drive you copy to), you can hide this.', location: loc, actions: ['openBackup'] });
+      else if (bk.fileHistory && !odOk && (fhAge == null || fhAge > 14)) add({ cat: 'system', key: 'backup-old', sev: fhAge == null || fhAge > 30 ? 'medium' : 'low', title: fhAge == null ? 'File History is set up but has never finished a backup' : 'Last File History backup was ' + fhAge + ' days ago', summary: 'Anything you changed since then has no backup.', why: 'File History only runs while its drive is connected' + (bk.fhTarget ? ' (' + bk.fhTarget + ')' : '') + '. Plug it in, or choose a drive that stays connected.', location: { type: 'setting', path: 'Control Panel › File History' }, actions: ['openBackup'] });
+    }
   }
 
   const prefs = raw.defenderPrefs || {};
@@ -624,6 +638,7 @@ function analyzePerf(raw, procs, autoruns, add) {
   if (raw.pendingReboot) sp('low', 'reboot', 'Windows is waiting for a restart', 'Updates are half-installed and may be working in the background.', 'Restart your PC.');
   const pw = raw.power || {};
   if (/saver/i.test(pw.plan || '') || /961cc777/i.test(pw.overlay || '')) sp(pw.onAC ? 'medium' : 'low', 'power', 'Power mode is set to save energy', 'Windows is limiting CPU speed.', 'Settings › System › Power › Power mode: Balanced or Best performance.', { actions: ['openPower'] });
+  if (pw.battery && pw.health > 0 && pw.health < 80) sp(pw.health < 60 ? 'medium' : 'low', 'battery', `Battery holds ${pw.health}% of its original charge`, 'A worn battery runs out sooner, and Windows may slow the laptop down to stop it shutting off.' + (pw.cycles ? ` It has been through ${pw.cycles} charge cycles.` : ''), 'Normal after a few years. When it no longer lasts the day, have the battery replaced.', { actions: ['openBattery'] });
   if (s.perfPct && s.perfPct < 50 && pw.onAC) sp('low', 'throttle', `CPU running at ${s.perfPct}% of its rated speed`, 'Usually idle power saving; if it stays low under load, the CPU may be overheating.', 'Check fans and dust; set Power mode to Best performance.');
   for (const p of procs.filter((x) => x.cpu >= 8 && x.name !== 'System Idle Process').sort((a, b) => b.cpu - a.cpu).slice(0, 6)) {
     sp(p.cpu >= 40 ? 'high' : p.cpu >= 15 ? 'medium' : 'low', 'cpu|' + lc(p.path || p.name), `${p.desc || p.name} is using ${Math.round(p.cpu)}% CPU`, `${p.name} (PID ${p.pid})${p.hidden ? ', running hidden in the background' : ''}. Measured over 2 seconds at the start of the scan.`, 'If you don\'t need it right now, close or end it.', { pid: p.pid, file: p.path, location: { type: 'file', path: p.path }, actions: ['reveal', 'kill'] });
