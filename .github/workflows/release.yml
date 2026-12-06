@@ -113,6 +113,11 @@ jobs:
     needs: [windows, mac, adblock]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the browser extension (fresh block lists)
+        run: node scripts/build-extension.js
       - uses: actions/download-artifact@v4
         with: { name: windows, path: out }
       - uses: actions/download-artifact@v4
@@ -123,4 +128,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Watchtower ${TAG#v}" --notes "See the README for install steps."
-          gh release upload "$TAG" out/Watchtower-Setup.exe out/Watchtower-portable.zip out/Watchtower-mac.dmg -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" out/Watchtower-Setup.exe out/Watchtower-portable.zip out/Watchtower-mac.dmg dist/Watchtower-AdBlocker-chrome.zip dist/Watchtower-AdBlocker-firefox.zip -R "$GITHUB_REPOSITORY" --clobber

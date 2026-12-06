@@ -26,6 +26,7 @@ const I = {
   box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+  puzzle: '<path d="M10 4.5a2 2 0 1 1 4 0V6h4v4h-1.5a2 2 0 1 0 0 4H18v4h-4v-1.5a2 2 0 1 0-4 0V18H6v-4h1.5a2 2 0 1 0 0-4H6V6h4z"/>',
   block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -48,7 +49,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye'], ['adblock', 'Ad blocker', 'block']];
-const MORE = [['clean', 'Clean up', 'sweep'], ['dupes', 'Duplicate files', 'copy'], ['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
+const MORE = [['clean', 'Clean up', 'sweep'], ['dupes', 'Duplicate files', 'copy'], ['extension', 'Browser extension', 'puzzle'], ['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -916,6 +917,49 @@ PAGES.dupes = () => {
     + (groups.length > shown.length ? `<p class="faint" style="text-align:center">And ${groups.length - shown.length} more. Tidy up these first, then click Look again.</p>` : '');
 };
 
+// ------------------------------------------------------------------ Browser extension: download it and walk the user through adding it
+function exLoad() {
+  if (S.ex && S.ex.loading) return;
+  S.ex = { ...(S.ex || {}), loading: true };
+  wt.ext.status().then((r) => {
+    const st = r && r.ok ? r : null; const sel = (S.ex && S.ex.sel) || (st && (st.browsers.find((b) => b.found) || st.browsers[0]).id) || 'chrome';
+    S.ex = { loading: false, st, sel, err: r && !r.ok ? r.msg : '' }; if (S.page === 'extension') softRender();
+  });
+}
+const EX_DEV = { edge: 'in the menu on the left (at the bottom; click the ☰ button first if you don\'t see the menu)' };
+PAGES.extension = () => {
+  if (!S.ex) exLoad();
+  const E = S.ex || {}; const st = E.st;
+  const top = head('Browser extension', 'Watchtower Ad Blocker for Chrome, Brave, Edge, Opera, Vivaldi and Firefox. It stops what the system ad blocker can\'t reach from outside the browser: pop-up tabs when you click on streaming sites, invisible layers over video players and the empty boxes ads leave behind.',
+    `<button class="btn" data-page="adblock">${ico('block')} Ad blocker</button>`);
+  if (!st) return top + `<div class="card pad"><div class="empty">${E.loading ? 'Looking for your browsers…' : esc(E.err || 'Couldn\'t look for your browsers.')}</div></div>`;
+  const b = st.browsers.find((x) => x.id === E.sel) || st.browsers[0]; const fx = b.target === 'firefox'; const have = fx ? st.firefox : st.chrome;
+  const ready = !!have.version; const step = (n, title, body, done) => `<li class="${done ? 'done' : ''}"><span class="n">${done ? ico('check') : n}</span><div class="grow"><b>${title}</b>${body}</div></li>`;
+  const pathRow = (p, copy) => `<div class="excode"><span class="mono ell" title="${esc(p)}">${esc(p)}</span><button class="btn sm ghost" data-act="exCopy" data-t="${esc(copy || p)}" title="Copy">${ico('copy')}</button></div>`;
+  const picker = `<div class="seg exseg">${st.browsers.map((x) => `<button class="${x.id === b.id ? 'on' : ''}" data-act="exPick" data-id="${x.id}">${esc(x.name)}${x.found ? '' : ' <span class="faint">· not installed</span>'}</button>`).join('')}</div>`;
+  const getBtn = `<button class="btn ${ready ? '' : 'primary'}" data-act="exGet" data-t="${b.target}"${E.busy ? ' disabled' : ''}>${ready ? 'Download again' : 'Download'}</button>`;
+  const s1 = step(1, 'Get the extension', `<span>Watchtower downloads it and keeps it in a folder of its own. Leave the folder where it is: ${esc(b.name)} runs the extension from there.</span>
+    ${ready ? pathRow(have.dir) + `<div class="split"><span class="tag ok">${ico('check')} Version ${esc(have.version)}</span><button class="btn sm" data-act="exFolder" data-t="${b.target}">${ico('folder')} Open folder</button>${getBtn.replace('class="btn ', 'class="btn sm ')}</div>` : `<div class="split">${getBtn}${E.busy ? '<span class="faint">Downloading…</span>' : ''}</div>`}`, ready);
+  const s2 = step(2, `Open ${esc(b.name)}'s ${fx ? 'debugging' : 'extensions'} page`, `<span>${b.found ? 'This opens it for you.' : `${esc(b.name)} isn't installed here. Paste this address into its address bar.`}</span>
+    ${pathRow(b.page)}${b.found ? `<div class="split"><button class="btn sm" data-act="exOpen" data-id="${b.id}">${ico('net')} Open ${fx ? 'debugging' : 'extensions'} page</button></div>` : ''}`);
+  const how = isMac() ? 'In the window that opens, press Cmd+Shift+G, paste and press Return, then click Select.' : 'In the window that opens, click the address bar at the top, paste, press Enter, then click Select Folder.';
+  const steps = fx ? [s1, s2,
+    step(3, 'Click "Load Temporary Add-on…"', `<span>Then choose <b>manifest.json</b> inside the extension's folder. ${isMac() ? 'Press Cmd+Shift+G and paste this:' : 'Paste this into the File name box and press Enter:'}</span>${ready ? pathRow(have.dir + (isMac() ? '/' : '\\') + 'manifest.json') : ''}`),
+    step(4, 'Pin it to the toolbar', '<span>Click the puzzle piece next to the address bar, then the gear beside Watchtower Ad Blocker and choose Pin to Toolbar.</span>')]
+    : [s1, s2,
+    step(3, 'Turn on Developer mode', `<span>It's the switch ${EX_DEV[b.id] || 'in the top right corner of the page'}. ${esc(b.name)} needs it to add an extension from a folder.</span>`),
+    step(4, 'Click "Load unpacked" and choose the folder', `<span>${how}</span>${ready ? pathRow(have.dir) : ''}`),
+    step(5, 'Pin it to the toolbar', `<span>Click the puzzle piece next to the address bar, then the pin next to Watchtower Ad Blocker. Click its icon on any site to see what it blocked, or to pause it there.</span>`)];
+  const after = fx ? `<div class="abnote">${ico('clock')}<div class="grow"><b>Firefox removes it when you close Firefox.</b> Firefox only keeps extensions that Mozilla has signed, so repeat steps 2 and 3 after you restart Firefox. Chrome, Brave, Edge, Opera and Vivaldi keep it.</div></div>`
+    : `<div class="abnote">${ico('check')}<div class="grow"><b>That's it.</b> Reload any tab that was already open. ${esc(b.name)} may remind you that developer-mode extensions are on; that's normal, keep it. To update later, click Download again here, then the reload arrow on the extension's card.</div></div>`;
+  const side = `<div class="card pad s4 prose"><h2>${ico('block')} What it adds</h2><div class="fill">
+    <h3>Pop-ups and pop-unders</h3><p>The new tabs streaming and download sites open when you click anywhere on the page. Links you really click still open.</p>
+    <h3>Fake layers over videos</h3><p>Invisible ads sitting on top of the play button. Your first click goes to the video.</p>
+    <h3>Ads and trackers</h3><p>The same 160,000+ ad and tracker sites as Watchtower's ad blocker, plus the empty boxes ads leave.</p>
+    <h3>Use both</h3><p>The system ad blocker covers every app on this ${PCNAME()}; the extension adds what only works inside a page.${isMac() ? ' Safari isn\'t supported yet, but the system ad blocker still covers it.' : ''}</p></div></div>`;
+  return top + `<div class="grid row-eq"><div class="card pad s8"><h2>${ico('puzzle')} Add it to your browser</h2>${picker}<ol class="exsteps">${steps.join('')}</ol>${after}</div>${side}</div>`;
+};
+
 // ------------------------------------------------------------------ Clean up: the user picks what to clean
 const CLGROUPS = [['safe', 'Safe to clean', 'Leftovers nothing needs. Recommended.'], ['browser', 'Browser caches', 'Saved copies of websites. You stay signed in; sites load a little slower the first time after.'],
   ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['system', 'System data', 'Kept by macOS itself. Removing it asks for your password.'], ['downloads', 'Old downloads', () => `Moved to the ${TRASHNAME()}, not deleted, so you can still get a file back. Empty the ${TRASHNAME()} afterwards to free the space.`], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
@@ -1102,7 +1146,7 @@ PAGES.adblock = () => {
   const listEdit = (k, title, hint) => `<div class="pad" style="padding-bottom:4px"><h2>${title}</h2><div class="split" style="margin-bottom:8px"><input class="input" style="flex:1;min-width:0" data-abadd="${k}" placeholder="${hint}"><button class="btn sm" data-act="abAdd" data-k="${k}">Add</button></div>
     ${(cfg[k] || []).length ? `<div class="chips">${cfg[k].map((d) => `<span class="chip">${esc(d)}<button class="x" data-act="abRemove" data-k="${k}" data-d="${esc(d)}" title="Remove">×</button></span>`).join('')}</div>` : `<div class="faint" style="font-size:12.5px">${k === 'allow' ? 'Sites you allow are never blocked. Use "Allow" in the live list if a site breaks.' : 'Add any site you want blocked everywhere, like a distracting game or social site.'}</div>`}</div>`;
 
-  return head('Ad blocker', 'Blocks ads, trackers and dangerous sites for every app on this computer, before they load.') + `<div class="grid">${hero}</div>
+  return head('Ad blocker', 'Blocks ads, trackers and dangerous sites for every app on this computer, before they load.', `<button class="btn" data-page="extension">${ico('puzzle')} Browser extension</button>`) + `<div class="grid">${hero}</div>
   <div class="grid row-eq">
     ${!stats.total && !st.enabled ? abCompare() : `<div class="card pad s8"><h2>${ico('clock')} Last 24 hours<span class="grow"></span><span class="legend"><i class="all"></i>requests <i class="blk"></i>blocked</span></h2>${abChart(stats)}
       <div class="abtop">${top.length ? top.map(([d, n]) => `<div class="r"><span class="mono ell">${esc(d)}</span><div class="bar"><i style="width:${(n / maxTop) * 100}%"></i></div><b>${nfmt(n)}</b></div>`).join('') : '<div class="faint">The most-blocked domains show here.</div>'}</div></div>`}
@@ -1139,6 +1183,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li>3.4.16: An Update button in the top bar on every page, so updating is one click. The top bar also fits better in smaller windows.</li>
     <li>3.4.17: Battery health on laptops and MacBooks (how much charge it still holds and how many cycles), and a check that your files are backed up with File History, OneDrive or Time Machine. Security advice now shows the right help for Windows Update, UAC and Secure Boot.</li>
     <li>3.4.18: Duplicate files finds identical copies of your photos, videos and downloads. Clean up can move old installers out of Downloads. The Startup page shows how long your PC takes to start and what slows it down, and Watchtower now checks that your Wi-Fi is safe.</li>
+    <li>3.4.19: New Browser extension page (under More, and on the Ad blocker page). It downloads Watchtower Ad Blocker for Chrome, Brave, Edge, Opera, Vivaldi or Firefox and walks you through adding it. The extension stops the pop-up tabs and fake video overlays streaming sites use.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
@@ -1311,6 +1356,11 @@ document.addEventListener('click', async (e) => {
     case 'updCheck': updCheck(); softRender(); break;
     case 'updOne': await updRun([d.id]); break;
     case 'updAll': if (S.upd && await confirmBox(`Update ${S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').length} apps?`, 'They update one after another, quietly in the background. Save your work in any app on the list first, because it may close while it updates.', 'Update all', false)) await updRun(S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').map((a) => a.id)); break;
+    case 'exPick': S.ex.sel = d.id; softRender(); break;
+    case 'exGet': S.ex.busy = true; softRender(); { const r = report(await wt.ext.get(d.t), 'Downloaded.'); S.ex.busy = false; S.ex.loading = false; if (r && r.ok) { S.ex = { sel: S.ex.sel }; exLoad(); } else softRender(); } break;
+    case 'exOpen': report(await wt.ext.open(d.id)); break;
+    case 'exFolder': report(await wt.ext.folder(d.t), 'Opened.'); break;
+    case 'exCopy': report(await wt.copy(d.t), 'Copied.'); break;
     case 'dpRefresh': S.dp = null; dpLoad(); softRender(); break;
     case 'dpTrash': if (await confirmBox(`Move ${d.p.split(/[\\/]/).pop()} to the ${TRASHNAME()}?`, `${dpRel(d.p)}\n\nThe other copies are kept. You can put this one back from the ${TRASHNAME()} until you empty it.`, 'Move to ' + TRASHNAME(), false)) { const r = report(await wt.trashItem(d.p)); if (r && (r.ok || /already gone/i.test(r.msg || ''))) { S.dp.gone.add(d.p); softRender(); } } break;
     case 'dpKeep': {

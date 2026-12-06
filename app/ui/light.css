@@ -41,6 +41,7 @@ body.light .modal{background:rgba(250,251,253,0.94)}
 body.light .toast{background:rgba(250,251,253,0.95)}
 body.light .tour .spot{box-shadow:0 0 0 9999px rgba(5,6,9,.6),0 0 0 2px rgba(20,28,45,0.5),0 0 24px rgba(160,190,255,.35)}
 body.light .tour .tcard{background:rgba(250,251,253,0.96)}
+body.light .excode{background:rgba(20,28,45,0.05)}
 body.light{background:rgba(246,248,251,.62);border-color:rgba(20,28,45,.12)}
 body.light .logo{filter:drop-shadow(0 0 6px rgba(60,90,150,.25))}
 body.light .btn.primary{color:#fff}body.light .btn.primary:hover{background:#000}

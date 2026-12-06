@@ -415,3 +415,14 @@ h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
 .dpgroup .tbl td { padding-top: 6px; padding-bottom: 6px; }
 .dpgroup .rowacts { opacity: 1; }
 .nowrap { white-space: nowrap; }
+/* Browser extension page */
+.exseg{margin:2px 0 14px}
+.exsteps{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:14px}
+.exsteps li{display:flex;gap:12px;align-items:flex-start}
+.exsteps li>.grow{display:flex;flex-direction:column;gap:7px;min-width:0}
+.exsteps li b{font-size:13.5px}.exsteps li span{color:var(--dim);font-size:12.5px;line-height:1.5}
+.exsteps .n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--glass2);border:1px solid var(--line2);color:var(--text)}
+.exsteps li.done .n{background:var(--glass3)}.exsteps .n .i{width:13px;height:13px}
+.excode{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:9px;background:rgba(0,0,0,.18);border:1px solid var(--line);max-width:100%}
+.excode .mono{flex:1;min-width:0;font-size:12px;color:var(--text)}
+.exsteps .tag .i{width:12px;height:12px}

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, Notification, Menu, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, Notification, Menu, dialog, clipboard } = require('electron');
 const { execFileSync, execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -26,6 +26,7 @@ const engine = require('./engine/engine');
 const updates = require('./engine/updates');
 const space = require('./engine/space');
 const dupes = require('./engine/dupes');
+const browserext = require('./engine/browserext');
 const cleaner = require('./engine/cleaner');
 const bg = require('./background');
 const update = require('./update');
@@ -387,6 +388,13 @@ handle('wt:space', () => {
   return measuring;
 });
 let findingDupes = null;
+// Browser extension: download it from the latest release, keep it in a folder that stays put, open the browser's extensions page.
+const EXT_BASE = () => app.getPath('userData');
+handle('wt:ext:status', () => browserext.status(EXT_BASE()));
+handle('wt:ext:get', (target) => browserext.download(EXT_BASE(), str(target)));
+handle('wt:ext:open', (id) => browserext.openPage(str(id)));
+handle('wt:ext:folder', (target) => { const d = browserext.folder(EXT_BASE(), str(target)); if (!fs.existsSync(d)) return { ok: false, msg: 'Get the extension first.' }; shell.openPath(d); return { ok: true }; });
+handle('wt:copy', (text) => { clipboard.writeText(str(text).slice(0, 4000)); return { ok: true, msg: 'Copied.' }; });
 handle('wt:dupes', () => {
   if (DEMO) return DEMO.__dupes || { ok: true, groups: [], wasted: 0, count: 0, scanned: 0 };
   if (!findingDupes) findingDupes = dupes.find().catch((e) => ({ ok: false, msg: 'Could not look for duplicates: ' + e.message })).finally(() => { findingDupes = null; });
