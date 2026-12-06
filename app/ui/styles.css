@@ -387,3 +387,13 @@ h2 .seg{text-transform:none;letter-spacing:0;font-weight:500}
 .sysrow:first-of-type { border-top: 0; }
 .sysrow .sysname { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
 .sysrow .spbar { margin-bottom: 5px; }
+
+/* Top bar update button */
+.top .updbtn{-webkit-app-region:no-drag;margin-right:8px;border-color:var(--low);color:var(--text)}
+.top .updbtn .i{color:var(--low)}
+.top .updbtn .i{width:14px;height:14px}
+.top .updbtn.ready{background:var(--low);color:#0b1020;border-color:transparent}.top .updbtn.ready .i{color:#0b1020}
+.top .updbtn[hidden]{display:none}
+@media (max-width:1120px){.top .updbtn .ul{display:none}}
+.top.c1 .tab:not(.on) .tl{display:none}.top.c1 .tab{padding:7px 9px}
+.top.c2 .tab .tl,.top.c2 .brand span,.top.c2 .updbtn .ul{display:none}
