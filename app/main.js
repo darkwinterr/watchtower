@@ -25,6 +25,7 @@ if (MODE === 'app' && !app.requestSingleInstanceLock()) { app.quit(); process.ex
 const engine = require('./engine/engine');
 const updates = require('./engine/updates');
 const space = require('./engine/space');
+const dupes = require('./engine/dupes');
 const cleaner = require('./engine/cleaner');
 const bg = require('./background');
 const update = require('./update');
@@ -333,13 +334,13 @@ const OPENERS = MAC ? {
   openSecurity: ['uri', XS + 'com.apple.preference.security'], openFileVault: ['uri', XS + 'com.apple.preference.security?FDE'], openFirewall: ['uri', XS + 'com.apple.preference.security?Firewall'],
   openUpdates: ['uri', XS + 'com.apple.preferences.softwareupdate'], openSharing: ['uri', XS + 'com.apple.preferences.sharing'], openUsers: ['uri', XS + 'com.apple.preferences.users'],
   openProfiles: ['uri', XS + 'com.apple.preferences.configurationprofiles'], openLoginItems: ['uri', XS + 'com.apple.LoginItems-Settings.extension'], openStartupApps: ['uri', XS + 'com.apple.LoginItems-Settings.extension'],
-  openStorage: ['uri', XS + 'com.apple.settings.Storage'], openFDA: ['uri', XS + 'com.apple.preference.security?Privacy_AllFiles'], openBackup: ['uri', XS + 'com.apple.Time-Machine-Settings.extension'], openBattery: ['uri', XS + 'com.apple.Battery-Settings.extension'], openPower: ['uri', XS + 'com.apple.preference.battery'],
+  openStorage: ['uri', XS + 'com.apple.settings.Storage'], openWifi: ['uri', XS + 'com.apple.wifi-settings-extension'], openFDA: ['uri', XS + 'com.apple.preference.security?Privacy_AllFiles'], openBackup: ['uri', XS + 'com.apple.Time-Machine-Settings.extension'], openBattery: ['uri', XS + 'com.apple.Battery-Settings.extension'], openPower: ['uri', XS + 'com.apple.preference.battery'],
   openPrivacyCam: ['uri', XS + 'com.apple.preference.security?Privacy_Camera'], openPrivacyMic: ['uri', XS + 'com.apple.preference.security?Privacy_Microphone'], openPrivacyLoc: ['uri', XS + 'com.apple.preference.security?Privacy_LocationServices'],
   openActivity: ['path', ['/System/Applications/Utilities/Activity Monitor.app', '/Applications/Utilities/Activity Monitor.app']],
   openKeychain: ['path', ['/System/Applications/Utilities/Keychain Access.app', '/System/Library/CoreServices/Applications/Keychain Access.app']], openApps: ['path', ['/Applications']],
 } : {
   openSecurity: ['uri', 'windowsdefender:'], openFirewall: ['mmc', 'wf.msc'], openServices: ['mmc', 'services.msc'], openTasks: ['mmc', 'taskschd.msc'],
-  openUsers: ['uri', 'ms-settings:otherusers'], openCerts: ['mmc', 'certlm.msc'], openPower: ['uri', 'ms-settings:powersleep'], openBackup: ['uri', 'ms-settings:backup'], openBattery: ['uri', 'ms-settings:batterysaver'], openStartupApps: ['uri', 'ms-settings:startupapps'],
+  openUsers: ['uri', 'ms-settings:otherusers'], openWifi: ['uri', 'ms-settings:network-wifi'], openCerts: ['mmc', 'certlm.msc'], openPower: ['uri', 'ms-settings:powersleep'], openBackup: ['uri', 'ms-settings:backup'], openBattery: ['uri', 'ms-settings:batterysaver'], openStartupApps: ['uri', 'ms-settings:startupapps'],
   openPrivacyCam: ['uri', 'ms-settings:privacy-webcam'], openPrivacyMic: ['uri', 'ms-settings:privacy-microphone'], openPrivacyLoc: ['uri', 'ms-settings:privacy-location'], openStorage: ['uri', 'ms-settings:storagesense'],
   openGaming: ['uri', 'ms-settings:gaming-gamemode'], openGraphics: ['uri', 'ms-settings:display-advancedgraphics'], openApps: ['uri', 'ms-settings:appsfeatures'],
   openUpdates: ['uri', 'ms-settings:windowsupdate'], openActivity: ['path', [path.join(SYS32, 'Taskmgr.exe')]], openUAC: ['path', [path.join(SYS32, 'UserAccountControlSettings.exe')]],
@@ -365,7 +366,7 @@ let cleaning = false;
 handle('wt:cleanRun', async (ids) => {
   if (DEMO) return { ok: true, results: [], freed: 0 };
   if (cleaning) return { ok: false, msg: 'Already cleaning.' };
-  cleaning = true; try { return await cleaner.clean(Array.isArray(ids) ? ids.map(String) : [], engine.PS); } finally { cleaning = false; }
+  cleaning = true; try { return await cleaner.clean(Array.isArray(ids) ? ids.map(String) : [], engine.PS, { trash: (p) => shell.trashItem(p) }); } finally { cleaning = false; }
 });
 handle('wt:quarantine', () => ({ items: engine.quarantineList(), disabled: engine.disabledList() }));
 handle('wt:restore', (id) => engine.restore(str(id)));
@@ -384,6 +385,12 @@ handle('wt:space', () => {
   if (DEMO) return DEMO.__space || { ok: false, msg: 'Not in demo mode.' };
   if (!measuring) measuring = space.measure(engine.ps).finally(() => { measuring = null; });
   return measuring;
+});
+let findingDupes = null;
+handle('wt:dupes', () => {
+  if (DEMO) return DEMO.__dupes || { ok: true, groups: [], wasted: 0, count: 0, scanned: 0 };
+  if (!findingDupes) findingDupes = dupes.find().catch((e) => ({ ok: false, msg: 'Could not look for duplicates: ' + e.message })).finally(() => { findingDupes = null; });
+  return findingDupes;
 });
 handle('wt:trashItem', async (p) => {
   p = str(p); if (!space.canTrash(p)) return { ok: false, msg: 'Watchtower only moves your own files and folders to the ' + (MAC ? 'Trash' : 'Recycle Bin') + '.' };

@@ -3,6 +3,7 @@
 // and the severity reflects how strong the evidence is, not how scary the topic sounds.
 const crypto = require('crypto');
 const path = require('path');
+const wifi = require('./wifi');
 
 const SEV_ORDER = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
 
@@ -200,6 +201,9 @@ function analyze(raw, opts = {}) {
       else if (bk.fileHistory && !odOk && (fhAge == null || fhAge > 14)) add({ cat: 'system', key: 'backup-old', sev: fhAge == null || fhAge > 30 ? 'medium' : 'low', title: fhAge == null ? 'File History is set up but has never finished a backup' : 'Last File History backup was ' + fhAge + ' days ago', summary: 'Anything you changed since then has no backup.', why: 'File History only runs while its drive is connected' + (bk.fhTarget ? ' (' + bk.fhTarget + ')' : '') + '. Plug it in, or choose a drive that stays connected.', location: { type: 'setting', path: 'Control Panel › File History' }, actions: ['openBackup'] });
     }
   }
+
+  const wf = wifi.check(raw.wifi, false);
+  if (raw.wifi) protection.push(wifi.protectionRow(wf));
 
   const prefs = raw.defenderPrefs || {};
   const realList = (a) => (a || []).filter((x) => x && !/^N\/A/i.test(x));
@@ -657,9 +661,26 @@ function analyzePerf(raw, procs, autoruns, add) {
   const runMem = {};
   for (const p of procs) if (p.path) runMem[lc(p.path)] = (runMem[lc(p.path)] || 0) + (p.memMB || 0);
   const login = autoruns.filter((a) => ['Run key', 'Startup folder'].includes(a.kind) && a.enabled !== false);
-  for (const a of autoruns) a.memMB = Math.round(runMem[lc(a.exe)] || 0);
+  // Shared hosts (PowerShell, cmd, svchost...) run many things, so their memory can't be pinned on one startup item.
+  const HOST = /[\\/](powershell|pwsh|cmd|svchost|rundll32|wscript|cscript|conhost|taskhostw|mshta|msiexec|dllhost|regsvr32|explorer|wmic|schtasks|sc|reg).exe$/i;
+  for (const a of autoruns) a.memMB = HOST.test(a.exe || '') ? 0 : Math.round(runMem[lc(a.exe)] || 0);
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot and sits in memory afterwards.', 'Task Manager › Startup apps: disable the ones you don\'t need right away.', { actions: ['openStartupApps'] });
   else if (login.length > 7) sp('low', 'startupcount', `${login.length} programs start with Windows`, 'Each one slows boot a little.', 'Disable the ones you don\'t need in Task Manager › Startup apps.', { actions: ['openStartupApps'] });
+  wifi.findings(wifi.check(raw.wifi, false), add, sp, false);
+  // Startup speed: Windows' own timing of recent full starts, and what it says slowed them down.
+  const bp = raw.bootPerf || null;
+  if (bp) {
+    bp.boots = [].concat(bp.boots || []).filter((b) => b && b.ms > 0); bp.slow = [].concat(bp.slow || []).filter(Boolean);
+    const byExe = new Map(); for (const a of autoruns) if (a.exe) byExe.set(lc(path.basename(a.exe)), a);
+    for (const x of bp.slow) { const a = byExe.get(lc(path.basename(x.file || ''))); if (a) x.autorun = a.id; }
+    const last = bp.boots[0];
+    if (last && last.ms > 90000) {
+      const names = bp.slow.filter((x) => x.kind === 'app' || x.kind === 'service').slice(0, 3).map((x) => x.name);
+      sp(last.ms > 150000 ? 'medium' : 'low', 'boottime', `Your PC took ${Math.round(last.ms / 1000)} seconds to start`,
+        `Windows timed its last full start: ${Math.round(last.mainMs / 1000)} s until the desktop appeared, then ${Math.round(last.postMs / 1000)} s more for startup apps to settle.` + (names.length ? ` Slowing it down most: ${names.join(', ')}.` : ''),
+        'Turn off startup apps you don\'t need. The Startup page shows which ones slow the start down most.', { actions: ['startup', 'openStartupApps'] });
+    }
+  }
   const junk = raw.junk || []; const junkMB = junk.reduce((a, j) => a + j.mb, 0);
   if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of temporary and cache files`, 'Mostly harmless, but it takes up disk space.', 'Press Clean up to pick what to clean, or see what\'s using space.', { actions: ['clean', 'space'] });
   if (procs.length > 320) sp('low', 'proccount', `${procs.length} processes running`, 'A clean Windows 11 runs about 120–180. Background apps add up.', 'Look through the Apps page for things you don\'t need.');
@@ -668,7 +689,7 @@ function analyzePerf(raw, procs, autoruns, add) {
     const age = (Date.now() - new Date(g.driverDate).getTime()) / 86400000; g.driverAgeDays = Math.round(age);
     if (age > 365) sp('low', 'gpu|' + g.name, `Graphics driver is ${(age / 365).toFixed(1)} years old`, `${g.name}, driver ${g.driver}.`, 'Update it from NVIDIA, AMD or Intel for better game performance.');
   }
-  return { system: s, disks: raw.disks || [], physical: raw.physical || [], power: pw, junk, junkMB, ramPct, loginItems: login.length, tweaks: raw.tweaks || {}, pendingReboot: !!raw.pendingReboot, processCount: procs.length };
+  return { system: s, disks: raw.disks || [], physical: raw.physical || [], power: pw, junk, junkMB, ramPct, loginItems: login.length, bootPerf: bp, wifi: wifi.check(raw.wifi, false), tweaks: raw.tweaks || {}, pendingReboot: !!raw.pendingReboot, processCount: procs.length };
 }
 
 module.exports = { analyze, SEV_ORDER, fmtBytes };

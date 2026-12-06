@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { scanExtensions } = require('../extensions');
+const wifi = require('../wifi');
 
 const HOME = os.homedir();
 const SEV = { threat: 0, high: 1, medium: 2, low: 3, info: 4 };
@@ -116,6 +117,23 @@ async function protection() {
 }
 // Time Machine: is a backup disk set up, does it back up by itself, and when did the last backup finish.
 // The settings file is readable without admin rights; tmutil fills in the date when the file doesn't have it.
+// Wi-Fi: the security mode and signal of the network the Mac is on. macOS hides the network's name from apps without
+// Location access, so the name may be missing; the security mode is always there.
+async function macWifi() {
+  const r = await sh('/usr/sbin/system_profiler', ['SPAirPortDataType', '-json'], 20000);
+  return parseWifi(r.out);
+}
+function parseWifi(out) {
+  let j; try { j = JSON.parse(out); } catch { return null; }
+  const ifs = ((j.SPAirPortDataType || [])[0] || {}).spairport_airport_interfaces || [];
+  for (const i of ifs) {
+    const c = i.spairport_current_network_information; if (!c) continue;
+    const dbm = +((String(c.spairport_signal_noise || '').match(/(-\d+)\s*dBm/) || [])[1] || NaN);
+    const name = c._name && !/redacted/i.test(c._name) ? c._name : '';
+    return { connected: true, ssid: name, mode: c.spairport_security_mode || '', signal: Number.isNaN(dbm) ? null : Math.max(0, Math.min(100, 2 * (dbm + 100))) };
+  }
+  return { connected: false };
+}
 async function timeMachine() {
   const x = (await sh('/usr/bin/plutil', ['-convert', 'xml1', '-o', '-', '/Library/Preferences/com.apple.TimeMachine.plist'])).out;
   const configured = /<key>Destinations<\/key>\s*<array>\s*<dict>/.test(x);
@@ -270,7 +288,7 @@ async function collect(opts = {}, onProgress = () => {}) {
   step(15, 'Checking launch agents and daemons'); const items = [...(await launchItems())];
   step(25, 'Checking kernel and system extensions'); items.push(...(await kexts()), ...(await sysExts()));
   step(35, 'Checking Gatekeeper, SIP, FileVault and the firewall'); const prot = await protection();
-  step(45, 'Checking network connections'); const conns = await network(); const listen = await listeningPorts(); const dnsList = await dns();
+  step(45, 'Checking network connections'); const [conns, wifiRaw] = await Promise.all([network(), macWifi()]); const wf = wifi.check(wifiRaw, true); const listen = await listeningPorts(); const dnsList = await dns();
   step(55, 'Checking accounts, profiles and certificates'); const acc = await users(); const prof = await profiles(); const certList = await certs();
   step(62, 'Checking browser extensions'); let extensions = []; try { extensions = scanExtensions(); } catch { /* unreadable */ }
   step(68, 'Looking for recently dropped programs'); const dropped = await droppedFiles();
@@ -297,6 +315,7 @@ async function collect(opts = {}, onProgress = () => {}) {
   const tmAgo = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago');
   protectionList.push({ name: 'Time Machine backups', ok: tm.configured && tmAge != null && tmAge <= 14, soft: !(tm.configured && tmAge != null && tmAge <= 14),
     detail: !tm.configured ? 'Not set up' : tmAge != null ? 'Last backup ' + tmAgo(tmAge) : tm.auto ? 'Set up' : 'Set up · manual only' });
+  if (wifiRaw) protectionList.push(wifi.protectionRow(wf));
   const set = (path2) => ({ type: 'setting', path: path2 });
   if (!prot.gatekeeper) add({ cat: 'system', key: 'gk', sev: 'high', title: 'Gatekeeper is turned off', summary: 'Your Mac will open apps from anyone without checking them.', why: 'Malware installers often tell you to switch Gatekeeper off. Turn it back on with "sudo spctl --master-enable" in Terminal.', location: set('System Settings › Privacy & Security'), actions: ['openSecurity'] });
   if (!prot.sip) add({ cat: 'system', key: 'sip', sev: 'high', title: 'System Integrity Protection is off', summary: 'Programs can change protected parts of macOS.', why: 'SIP stops malware from modifying the system. It can only be turned off from Recovery mode, so if you did not do that yourself, take it seriously.', location: set('Recovery › Terminal › csrutil enable'), actions: [] });
@@ -391,6 +410,10 @@ async function collect(opts = {}, onProgress = () => {}) {
   if (ramPct >= 92) sp('medium', 'ram', `Memory is ${ramPct}% full`, `Apps are using ${(used / 1024).toFixed(1)} of ${(ramTotal / 1024).toFixed(1)} GB, so macOS is compressing memory and swapping to disk.`, 'Quit apps you aren\'t using. Activity Monitor › Memory shows which use the most.', { actions: ['openActivity'] });
   for (const [k, label] of HEAVY) { const hit = apps.find((a) => lc(a.name).includes(k)); if (hit && hit.memMB > 300) sp('info', 'heavy|' + label, `${label} is running in the background`, `Using ${Math.round(hit.memMB)} MB right now.`, 'Quit it from the menu bar when you don\'t need it, or stop it opening at login in Login Items.', { file: hit.path, location: { type: 'file', path: hit.path }, actions: ['openLoginItems', 'reveal'] }); }
   const login = autoruns.filter((a) => a.kind.startsWith('Launch agent') && a.runAtLoad);
+  // Memory each startup item uses right now, for the Startup page.
+  const runMem = {}; for (const p of procOut) if (p.path) runMem[p.path] = (runMem[p.path] || 0) + (p.memMB || 0);
+  const HOST = /^\/(bin|usr\/bin|usr\/sbin|sbin|usr\/libexec)\/(sh|bash|zsh|env|python3?|osascript|open|launchctl|ruby|perl)$/;
+  for (const a of autoruns) a.memMB = HOST.test(a.exe || '') ? 0 : Math.round(runMem[a.exe] || 0);
   if (login.length > 12) sp('medium', 'startupcount', `${login.length} launch agents start when you log in`, 'Each one slows login and sits in memory.', 'Turn off the ones you don\'t need in Login Items & Extensions.', { actions: ['openLoginItems'] });
   for (const d of sys.disks) if (d.sizeGB && d.freeGB / d.sizeGB < 0.1) sp(d.freeGB / d.sizeGB < 0.05 ? 'high' : 'medium', 'disk', `Only ${d.freeGB} GB free on ${d.drive}`, 'macOS slows down badly when the disk is nearly full.', 'See what\'s using space to find the biggest folders and files, then empty the Trash.', { actions: ['space', 'openStorage'] });
   const pw = sys.power;
@@ -398,6 +421,7 @@ async function collect(opts = {}, onProgress = () => {}) {
   if (pw.battery && (service || (pw.health > 0 && pw.health < 80))) sp(service || pw.health < 60 ? 'medium' : 'low', 'battery', service ? `macOS recommends servicing the battery${pw.health ? ` (${pw.health}% capacity)` : ''}` : `Battery holds ${pw.health}% of its original charge`, 'A worn battery runs out sooner, and macOS may slow the Mac down to stop it shutting off.' + (pw.cycles ? ` It has been through ${pw.cycles} charge cycles.` : ''), 'Apple suggests a new battery below 80%. Optimized Battery Charging slows further wear.', { actions: ['openBattery'] });
   if (sys.power.lowPower) sp(sys.power.onAC ? 'medium' : 'low', 'power', 'Low Power Mode is on', 'macOS is limiting performance to save energy.', 'Turn it off in System Settings › Battery.', { actions: ['openPower'] });
   if (sys.system.uptimeDays > 14) sp('low', 'uptime', `Your Mac hasn't restarted in ${Math.round(sys.system.uptimeDays)} days`, 'Updates wait for a restart, and memory leaks pile up.', 'Restart when it suits you.');
+  wifi.findings(wf, add, sp, true);
   const junkMB = jk.reduce((t, j) => t + j.mb, 0);
   if (junkMB > 5000) sp('low', 'junk', `${(junkMB / 1024).toFixed(1)} GB of caches, logs and trash`, 'Mostly harmless, but it takes up disk space.', 'Press Clean up to pick what to clean, or see what\'s using space.', { actions: ['clean', 'space'] });
 
@@ -412,7 +436,7 @@ async function collect(opts = {}, onProgress = () => {}) {
     platform: 'darwin', host: { name: os.hostname().replace(/\.local$/, ''), user: me, admin: acc.admins.includes(me), os: sys.system.osName },
     findings: all, score, speedScore, protection: protectionList, threats: [], processes: procOut, autoruns, hijacks: [], dlls: [], files: dropped, privacy: [],
     network: netOut, udp: [], dns: dnsList, fwRules: [], remote, users: acc.users, admins: acc.admins, certs: certList, wmi: {}, defender: null, defenderPrefs: {}, extensions, apps, installed: inst,
-    perf: { ...sys, junk: jk, junkMB, ramPct, loginItems: login.length, tweaks: {}, pendingReboot: false, processCount: procOut.length },
+    perf: { ...sys, junk: jk, junkMB, ramPct, loginItems: login.length, wifi: wf, tweaks: {}, pendingReboot: false, processCount: procOut.length },
     coverage: { processes: procOut.length, autoruns: items.length, tasks: items.filter((a) => a.kind.startsWith('Launch daemon')).length, services: items.filter((a) => a.kind.startsWith('Launch agent')).length,
       drivers: items.filter((a) => /extension/.test(a.kind)).length, hijackPoints: prof.profiles.length, dlls: 0, files: dropped.length, signatures: sigCache.size, connections: conns.length, fwRules: 0, certs: certList.length, extensions: extensions.length, accounts: acc.users.length, deep: true },
     collectSeconds: Math.round((Date.now() - t0) / 1000), mac: { profiles: prof, protection: prot },

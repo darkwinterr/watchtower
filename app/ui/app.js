@@ -32,7 +32,7 @@ const I = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
   chev: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', sweep: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 11v6M14 11v6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', sweep: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 11v6M14 11v6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>',
 };
 const ico = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n] || ''}</svg>`;
 const LOGO = '<img class="logo" src="icon.png" alt="">';
@@ -48,7 +48,7 @@ const isMac = () => S.info.platform === 'darwin';
 const PCNAME = () => (isMac() ? 'Mac' : 'PC');
 const TABS = [['dashboard', 'Dashboard', 'dash'], ['threats', 'Threats', 'bug'], ['speed', 'Speed', 'speed'], ['apps', 'Apps', 'apps'], ['processes', 'Processes', 'cpu'],
   ['network', 'Network', 'net'], ['startup', 'Startup', 'rocket'], ['privacy', 'Privacy', 'eye'], ['adblock', 'Ad blocker', 'block']];
-const MORE = [['clean', 'Clean up', 'sweep'], ['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
+const MORE = [['clean', 'Clean up', 'sweep'], ['dupes', 'Duplicate files', 'copy'], ['watched', 'Am I being watched?', 'eye'], ['installed', 'Installed', 'box'], ['space', "What's using space", 'folder'], ['quarantine', 'Quarantine', 'lock'], ['changes', 'Changes', 'clock'], ['phone', 'Phone', 'phone'], '-',
   ['whatsnew', "What's new", 'star'], ['settings', 'Settings', 'gear']];
 
 // ------------------------------------------------------------------------------------------------ small UI helpers
@@ -196,7 +196,7 @@ const ACT = {
   resetHijack: ['Reset to Windows default', 'check'], removeExclusion: ['Remove exclusion', 'shield'], removeThreats: ['Remove active threats', 'shield'], updateSigs: ['Update definitions', 'shield'],
   disableFwRule: ['Turn off this rule', 'block'], disableAccount: ['Disable account', 'block'],
   openSecurity: ['Open Windows Security', 'shield'], openFirewall: ['Open Firewall rules', 'net'], openServices: ['Open Services', 'gear'], openTasks: ['Open Task Scheduler', 'list'],
-  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], openBackup: ['Open backup settings', 'shield'], openBattery: ['Open Battery settings', 'gear'], space: ['See what\'s using space', 'folder'], clean: ['Clean up…', 'check'], openActivity: ['Open Task Manager', 'cpu'],
+  openUsers: ['Open Accounts', 'gear'], revealPlist: ['Show launch file', 'folder'], openFileVault: ['Open FileVault', 'lock'], openUpdates: ['Open Software Update', 'gear'], openUAC: ['Open UAC settings', 'shield'], openBackup: ['Open backup settings', 'shield'], openBattery: ['Open Battery settings', 'gear'], openWifi: ['Open Wi-Fi settings', 'wifi'], startup: ['See startup items', 'rocket'], space: ['See what\'s using space', 'folder'], clean: ['Clean up…', 'check'], openActivity: ['Open Task Manager', 'cpu'],
   openSharing: ['Open Sharing', 'net'], openProfiles: ['Open Device Management', 'gear'], openKeychain: ['Open Keychain Access', 'lock'], openLoginItems: ['Open Login Items', 'rocket'], openCerts: ['Open Certificates', 'lock'], openPower: ['Open Power settings', 'gear'], openStorage: ['Open Storage settings', 'gear'], openStartupApps: ['Open Startup apps', 'rocket'],
 };
 const CONFIRM = {
@@ -250,10 +250,15 @@ const KEY_ADVICE = [
   [/^backup-none|^tm-none/, 'Yes, if you already back up another way, like another backup app or a cloud drive that holds all your files. Then press Hide this.', 'Otherwise set one up: it takes a few minutes and runs by itself after that.'],
   [/^backup-old|^tm-old/, 'Yes, if the backup drive is only unplugged for a while.', 'Connect the backup drive and leave it connected until the backup finishes.'],
   [/^tm-auto/, 'Yes, if you start backups yourself and remember to.', 'Turn on "Back up automatically" in Time Machine settings.'],
+  [/^wifi-open/, 'Partly. Sites with HTTPS (a lock in the address bar) still keep your passwords and messages private, but anyone nearby can see which sites you visit.', 'On someone else\'s network, use a VPN or your phone\'s hotspot for anything private. If it\'s your own Wi-Fi, give it a WPA2 or WPA3 password on the router\'s settings page.'],
+  [/^wifi-wep/, 'No. WEP can be broken in a few minutes with free tools.', 'If it\'s your router, switch it to WPA2 or WPA3 on its settings page. If it can\'t do that, it\'s time for a new router.'],
+  [/^wifi-old/, 'Mostly. Old WPA and TKIP are rarely attacked at home, but they are weak and also cap your Wi-Fi speed.', 'On the router\'s settings page, choose WPA2 (AES) or WPA3. Newer devices connect faster too.'],
 ];
 // Kinds of finding where the kind itself says more than any word in the text.
 const CAT_FIRST = ['paste', 'stealer', 'secret', 'browser', 'extension', 'cert', 'account', 'defender', 'system', 'speed'];
 const SPEED_ADVICE = [
+  [/^boottime/, 'Partly. Updates sometimes make one start slow, so look at the trend on the Startup page.', 'Open the Startup page. "What slowed it down" lists what Windows blamed. Press "Try without it" on apps you don\'t need straight away.'],
+  [/^wifisignal/, 'Sometimes. The signal goes up and down as you move around.', 'Move closer to the router or away from walls and metal, use the 5 GHz network if it\'s close, or plug in a network cable.'],
   [/^disk/, "Yes. A nearly full disk slows everything down, and Windows and macOS need free space for updates and memory.", "Press \"See what's using space\" to find the biggest folders and files. Usually the quickest wins are emptying the Trash or Recycle Bin, clearing old Downloads, moving big videos to a USB drive or the cloud, and uninstalling big games or apps you no longer use."],
   [/^junk/, "No. It's only space, and most of it refills as you use your apps.", "Press \"Clean up\" to pick what to clean, like temp files, browser caches and the Recycle Bin. \"See what's using space\" shows exactly where it is."],
   [/^ram$/, "Only a little. Lots of open apps and browser tabs fill memory, and that is normal.", "Close apps and tabs you aren't using. The Apps page shows which use the most memory."],
@@ -335,6 +340,7 @@ async function runFinding(a, f, btn) {
   if (a === 'updateSigs') return busy(btn, async () => report(await wt.mp('update')));
   if (a === 'space') return go('space');
   if (a === 'clean') return go('clean');
+  if (a === 'startup') return go('startup');
   if (a.startsWith('open')) return report(await wt.open(a), 'Opened.');
   const r = await busy(btn, () => wt.fix(a, f.id));
   report(r);
@@ -615,7 +621,7 @@ PAGES.network = () => {
   <div class="grid"><div class="card s8"><div class="scroll"><table class="tbl"><thead><tr><th>Process</th><th>Remote address</th><th class="r">Port</th><th>State</th><th></th></tr></thead><tbody>
     ${list.slice(0, 500).map((c) => `<tr><td><div class="nm">${iconImg(c.path)}<span class="ell">${esc(c.proc)}</span><span class="faint num">${c.pid}</span></div></td><td class="mono ell" style="max-width:300px">${esc(c.remote)}</td><td class="r num">${c.rport || c.lport}</td><td class="faint">${esc(c.state)}</td><td>${c.flag ? `<span class="tag high">${esc(c.flag)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="faint">No connections.</td></tr>'}
   </tbody></table></div></div>
-  <div class="s4" style="display:flex;flex-direction:column;gap:14px"><div class="card pad"><h2>Remote access</h2>
+  <div class="s4" style="display:flex;flex-direction:column;gap:14px">${wifiCard(r)}<div class="card pad"><h2>Remote access</h2>
       ${isMac() ? '' : `<div class="chk">${sevDot(r.remote.rdp ? 'medium' : 'ok')}<span>Remote Desktop</span><span class="d">${r.remote.rdp ? 'On' : 'Off'}</span></div>
       <div class="chk">${sevDot(r.remote.assistance ? 'low' : 'ok')}<span>Remote Assistance</span><span class="d">${r.remote.assistance ? 'Allowed' : 'Off'}</span></div>`}
       ${Object.entries(r.remote.services || {}).map(([k, v]) => `<div class="chk">${sevDot(v === 'Running' ? 'medium' : 'ok')}<span>${esc(k)}</span><span class="d">${esc(v)}</span></div>`).join('')}</div>
@@ -623,6 +629,17 @@ PAGES.network = () => {
     <div class="card pad"><h2>DNS servers</h2>${(r.dns || []).map((d) => `<div class="chk"><span>${esc(d.iface)}</span><span class="d mono">${esc((d.servers || []).join(', '))}</span></div>`).join('') || '<div class="sub">—</div>'}
       <div class="foot"><button class="btn sm" data-act="open" data-w="openFirewall">Firewall rules</button></div></div></div></div>`;
 };
+
+function wifiCard(r) {
+  const w = (r.perf || {}).wifi; if (!w) return '';
+  if (w.level === 'none') return `<div class="card pad"><h2>${ico('wifi')} Wi-Fi</h2><div class="chk">${sevDot('ok')}<span>Not using Wi-Fi</span></div></div>`;
+  const sev = { open: 'medium', wep: 'medium', old: 'low', ok: 'ok', unknown: 'info' }[w.level] || 'info';
+  return `<div class="card pad"><h2>${ico('wifi')} Wi-Fi${w.ssid ? ` · ${esc(w.ssid)}` : ''}</h2>
+    <div class="chk">${sevDot(sev)}<span>Security</span><span class="d">${esc(w.label || 'Unknown')}</span></div>
+    ${w.signal != null ? `<div class="chk">${sevDot(w.signal < 20 ? 'medium' : w.signal < 35 ? 'low' : 'ok')}<span>Signal</span><span class="d num">${w.signal}%</span></div>` : ''}
+    ${w.level === 'open' ? '<p class="faint" style="font-size:12.5px;margin:6px 0 0">No password on this network. Use a VPN or your phone\'s hotspot for anything private.</p>' : ''}
+    <div class="foot"><button class="btn sm" data-act="open" data-w="openWifi">Wi-Fi settings</button></div></div>`;
+}
 
 PAGES.startup = () => {
   if (!S.res) return head('Startup', 'Everything that starts by itself.') + needScan('startup items');
@@ -633,6 +650,7 @@ PAGES.startup = () => {
   const hj = S.res.findings.filter((f) => (f.cat === 'hijack' || f.cat === 'wmi') && !f.trusted);
   const canDisable = (a) => (isMac() ? !!a.file : ['Run key', 'Startup folder', 'Scheduled task', 'Service'].includes(a.kind)) && a.enabled !== false;
   return head('Startup', `${all.length} auto-start entries shown (${isMac() ? 'Apple\'s own launch agents are hidden' : 'trusted Windows services and drivers are hidden'})`, `<button class="btn" data-act="open" data-w="openStartupApps">${ico('rocket')} ${isMac() ? 'Login Items' : 'Windows Startup apps'}</button>`) +
+  startupSpeed(canDisable) +
   (hj.length ? `<div class="card" style="margin-bottom:14px"><div class="pad" style="padding-bottom:4px"><h2>Hijack points & WMI</h2></div><div class="list">${hj.map((f) => findingHtml(f, true)).join('')}</div></div>` : '') +
   `<div class="tools"><span class="chip ${S.f.startKind === 'all' ? 'on' : ''}" data-skind="all">All <span class="c">${all.length}</span></span>${kinds.map((k) => `<span class="chip ${S.f.startKind === k ? 'on' : ''}" data-skind="${k}">${k.replace(/ \(.+\)$/, '')}s${/\(/.test(k) ? ' ' + k.match(/\(.+\)/)[0] : ''} <span class="c">${all.filter((a) => a.kind === k).length}</span></span>`).join('')}</div>
   <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Command</th><th>Signed by</th><th class="r">RAM</th><th>Flag</th><th></th></tr></thead><tbody>
@@ -829,6 +847,7 @@ PAGES.space = () => {
     <div class="card pad s5"><h2>${ico('check')} Quick wins</h2>
       <div class="chk">${sevDot(D.recycle > 1073741824 ? 'low' : 'ok')}<div class="grow"><div>${TRASHNAME()}</div><div class="faint" style="font-size:12.5px">Deleted files still use space until it's emptied.</div></div><span class="d num">${GB(D.recycle || 0)}</span>${D.recycle > 0 ? `<button class="btn sm" data-act="spEmpty">Empty</button>` : ''}</div>
       <div class="chk">${sevDot(junkMB > 2000 ? 'low' : 'ok')}<div class="grow"><div>Old temporary files</div><div class="faint" style="font-size:12.5px">Temp files, crash dumps and error reports older than a day.</div></div><span class="d num">${junkMB ? fmtMB(junkMB) : '—'}</span><button class="btn sm" data-act="clean">Clean up…</button></div>
+      <div class="chk">${sevDot('info')}<div class="grow"><div>Duplicate files</div><div class="faint" style="font-size:12.5px">Identical copies of photos, videos and downloads.</div></div><button class="btn sm" data-page="dupes">Find</button></div>
       <div class="chk">${sevDot('info')}<div class="grow"><div>${isMac() ? 'Storage recommendations' : 'Storage Sense'}</div><div class="faint" style="font-size:12.5px">${isMac() ? 'macOS can store files in iCloud and empty the Trash automatically.' : 'Windows can clear temp files and old downloads automatically.'}</div></div><button class="btn sm" data-act="open" data-w="openStorage">Open</button></div></div></div>
   <div class="grid row-eq"><div class="card s7"><div class="pad" style="padding-bottom:6px"><h2>${ico('list')} Biggest files</h2></div>
       ${(D.files || []).length ? `<div class="scroll"><table class="tbl"><tbody>${D.files.map((f) => `<tr><td class="ell" style="max-width:420px" title="${esc(f.path)}"><b>${esc(f.path.split(/[\\/]/).pop())}</b><div class="path ell">${esc(relHome(f.path))}</div>${spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')) ? `<div class="sphint" style="padding:2px 0 0">${esc(spaceHint(f.path.replace(/[\\/][^\\/]+$/, '')))}</div>` : ''}</td><td class="r num">${GB(f.bytes)}</td>
@@ -838,9 +857,68 @@ PAGES.space = () => {
 };
 const needScanInline = () => '<div class="empty">Run a scan to see app sizes.<div style="margin-top:12px"><button class="btn sm primary" data-act="scan">Scan now</button></div></div>';
 
+// ------------------------------------------------------------------ Startup speed (top of the Startup page)
+function startupSpeed(canDisable) {
+  const P = S.res.perf || {}; const bp = P.bootPerf; const all = S.res.autoruns || [];
+  const secs = (ms) => Math.round(ms / 1000);
+  let left = '';
+  if (!isMac() && bp && (bp.boots || []).length) {
+    const boots = bp.boots.slice(0, 6); const last = boots[0]; const maxB = Math.max(...boots.map((b) => b.ms), 1);
+    const sev = last.ms > 150000 ? 'medium' : last.ms > 90000 ? 'low' : 'ok';
+    const slow = (bp.slow || []).slice(0, 6);
+    const KIND = { app: 'App', service: 'Service', driver: 'Driver', device: 'Device', other: 'Windows' };
+    left = `<div class="bootbig">${sevDot(sev)}<b class="num">${secs(last.ms)} s</b><span class="faint">last full start, ${esc(ago(last.at))}</span></div>
+      <div class="faint" style="font-size:12.5px;margin:2px 0 10px">${secs(last.mainMs)} s until the desktop appeared, then ${secs(last.postMs)} s more for startup apps to settle. Under a minute is good for an SSD.</div>
+      ${boots.length > 1 ? `<div class="boots">${boots.slice().reverse().map((b) => `<div class="bootbar" title="${esc(new Date(b.at).toLocaleString())}: ${secs(b.ms)} s"><i style="height:${Math.max(4, Math.round((b.ms / maxB) * 54))}px"></i><span class="num">${secs(b.ms)}</span></div>`).join('')}</div>` : ''}
+      ${slow.length ? `<h3 class="subh">What slowed it down</h3>${slow.map((x) => { const a = x.autorun && all.find((y) => y.id === x.autorun);
+        return `<div class="chk">${sevDot(x.ms > 5000 ? 'medium' : 'low')}<div class="grow"><div class="ell">${esc(x.name)}</div><div class="faint" style="font-size:12px">${KIND[x.kind] || 'Windows'}${x.times > 1 ? ` · ${x.times} times in the last 2 months` : ''}</div></div><span class="d num">+${Math.max(1, secs(x.ms))} s</span>${a && canDisable(a) ? `<button class="btn sm" data-act="trialAuto" data-id="${a.id}" data-n="${esc(a.display || a.name)}">Try without it</button>` : ''}</div>`; }).join('')}` : '<p class="faint" style="font-size:12.5px;margin:8px 0 0">Windows didn\'t name anything that slowed your recent starts.</p>'}
+      ${bp.fastStartup ? '<p class="faint" style="font-size:12px;margin:10px 0 0">Fast Startup is on, so Shut down and turn on skips a full start. Windows only times starts after a Restart.</p>' : ''}`;
+  } else if (!isMac()) {
+    left = `<div class="empty" style="padding:18px 6px">${bp && bp.readable === false ? 'Windows keeps its start-up timing where only administrators can read it. Run Watchtower as administrator and scan again.' : 'Windows hasn\'t timed a full start yet. Restart your PC (not Shut down) and scan again.'}</div>`;
+  } else {
+    const up = (P.system || {}).uptimeDays;
+    left = `<p class="faint" style="font-size:12.5px;margin:0 0 10px">macOS doesn't keep a record of how long it takes to start. What slows login down is the number of apps that open with it, listed on the right.</p>
+      <div class="chk">${sevDot((P.loginItems || 0) > 12 ? 'medium' : (P.loginItems || 0) > 7 ? 'low' : 'ok')}<div class="grow"><div>Launch agents that start at login</div></div><span class="d num">${P.loginItems || 0}</span></div>
+      ${up != null ? `<div class="chk">${sevDot(up > 14 ? 'low' : 'ok')}<div class="grow"><div>Last restart</div></div><span class="d">${up < 1 ? 'today' : Math.round(up) + ' days ago'}</span></div>` : ''}`;
+  }
+  const heavy = all.filter((a) => a.memMB > 0 && a.enabled !== false && !a.os).sort((a, b) => b.memMB - a.memMB).slice(0, 7);
+  const right = heavy.length ? heavy.map((a) => `<div class="chk"><div class="nm grow" style="min-width:0">${iconImg(a.exe)}<span class="ell">${esc(a.display || a.name)}</span></div><span class="d num">${fmtMB(a.memMB)}</span>${canDisable(a) ? `<button class="btn sm" data-act="trialAuto" data-id="${a.id}" data-n="${esc(a.display || a.name)}" title="Turn it off until you've restarted and checked that nothing broke">Try without it</button>` : ''}</div>`).join('')
+    : '<div class="empty" style="padding:18px 6px">None of your startup items is running right now.</div>';
+  return `<div class="grid row-eq"><div class="card pad s7"><h2>${ico('rocket')} Startup speed</h2>${left}</div>
+    <div class="card pad s5"><h2>${ico('cpu')} Heaviest startup items</h2><p class="faint" style="font-size:12.5px;margin:0 0 8px">Memory each one is using right now. Fewer of these means a faster start and more free memory.</p>${right}</div></div>`;
+}
+
+// ------------------------------------------------------------------ Duplicate files: identical copies in your own folders
+function dpLoad() {
+  if (S.dp && S.dp.loading) return;
+  S.dp = { loading: true, gone: new Set() };
+  wt.dupes().then((r) => { S.dp = { ...S.dp, loading: false, data: r && r.ok ? r : null, err: r && !r.ok ? r.msg : '' }; if (S.page === 'dupes') softRender(); });
+}
+const dpRel = (p) => { const h = S.dp && S.dp.data && S.dp.data.home; return h && p.toLowerCase().startsWith(h.toLowerCase()) ? '~' + p.slice(h.length) : p; };
+const dpLeft = (g) => g.files.filter((f) => !S.dp.gone.has(f.path));
+PAGES.dupes = () => {
+  if (!S.dp) dpLoad();
+  const P = S.dp; const D = P.data;
+  const top = head('Duplicate files', `Identical copies of photos, videos, music, documents and installers in your own folders. Watchtower compares what's inside the files, so it finds copies even when the names differ. Copies go to the ${TRASHNAME()}, so you can get them back.`,
+    `<button class="btn" data-page="space">What's using space</button><button class="btn" data-act="dpRefresh"${P.loading ? ' disabled' : ''}>Look again</button>`);
+  if (P.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Looking for duplicates…</div>This usually takes under a minute. Nothing is changed or deleted.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
+  if (!D) return top + `<div class="card pad"><div class="empty">${esc(P.err || 'Couldn\'t look for duplicates.')}<div style="margin-top:14px"><button class="btn primary" data-act="dpRefresh">Try again</button></div></div></div>`;
+  const groups = D.groups.map((g, i) => ({ ...g, i, left: dpLeft(g) })).filter((g) => g.left.length > 1);
+  const wasted = groups.reduce((t, g) => t + g.size * (g.left.length - 1), 0);
+  const where = isMac() ? 'Desktop, Documents, Downloads, Pictures, Movies and Music' : 'Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive';
+  const sum = `<div class="card pad clbar"><div class="grow"><b>${groups.length ? `${groups.length} file${groups.length === 1 ? ' has' : 's have'} copies · ${GB(wasted)} can be freed` : 'No duplicates found'}</b><span class="faint">Checked ${D.scanned} files over 1 MB in ${where}. App and game folders are left out.${D.partial ? ' It stopped early, so a few copies may be missing.' : ''}</span></div></div>`;
+  if (!groups.length) return top + sum + `<div class="card pad"><div class="empty"><div class="big">Nothing to tidy up</div>None of your files has an identical copy.</div></div>`;
+  const name = (p) => p.split(/[\\/]/).pop();
+  const shown = groups.slice(0, 120);
+  return top + sum + shown.map((g) => `<div class="card dpgroup"><div class="dphead"><div class="grow" style="min-width:0"><b class="ell">${esc(name(g.left[0].path))}</b><span class="faint">${GB(g.size)} each · ${g.left.length} copies</span></div><b class="num">${GB(g.size * (g.left.length - 1))}</b><button class="btn sm" data-act="dpKeep" data-g="${g.i}">Keep one, move ${g.left.length - 1} to ${TRASHNAME()}</button></div>
+    <table class="tbl"><tbody>${g.left.map((f, k) => `<tr><td class="ell" style="max-width:560px" title="${esc(f.path)}"><div class="path ell">${esc(dpRel(f.path))}</div></td><td class="faint nowrap">${esc(new Date(f.mtime).toLocaleDateString())}</td><td>${k === 0 ? '<span class="tag ok">Keep</span>' : ''}</td>
+      <td><div class="rowacts"><button class="btn sm ghost" data-act="spReveal" data-p="${esc(f.path)}" title="Show in ${isMac() ? 'Finder' : 'File Explorer'}">${ico('folder')}</button><button class="btn sm ghost" data-act="dpTrash" data-p="${esc(f.path)}" title="Move to the ${TRASHNAME()}">${ico('x')}</button></div></td></tr>`).join('')}</tbody></table></div>`).join('')
+    + (groups.length > shown.length ? `<p class="faint" style="text-align:center">And ${groups.length - shown.length} more. Tidy up these first, then click Look again.</p>` : '');
+};
+
 // ------------------------------------------------------------------ Clean up: the user picks what to clean
 const CLGROUPS = [['safe', 'Safe to clean', 'Leftovers nothing needs. Recommended.'], ['browser', 'Browser caches', 'Saved copies of websites. You stay signed in; sites load a little slower the first time after.'],
-  ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['system', 'System data', 'Kept by macOS itself. Removing it asks for your password.'], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
+  ['apps', 'App caches and logs', 'Apps download or rebuild these as needed.'], ['system', 'System data', 'Kept by macOS itself. Removing it asks for your password.'], ['downloads', 'Old downloads', () => `Moved to the ${TRASHNAME()}, not deleted, so you can still get a file back. Empty the ${TRASHNAME()} afterwards to free the space.`], ['trash', () => TRASHNAME(), 'Deleted files still take up space until it\'s emptied.']];
 function clLoad() {
   if (S.cl && S.cl.loading) return;
   S.cl = { loading: true, sel: new Set(), items: [] };
@@ -854,8 +932,8 @@ PAGES.clean = () => {
   if (C.loading) return top + `<div class="card pad"><div class="empty"><div class="big">Measuring what can be cleaned…</div>This takes a few seconds. Nothing is deleted yet.<div class="bar" style="margin:16px auto 0;max-width:320px"><i class="indet"></i></div></div></div>`;
   if (C.result) {
     const R = C.result;
-    return top + `<div class="grid"><div class="card pad s12 clresult"><div class="okmark">${ico('check')}</div><h1>${R.freed > 0 ? `Freed ${GB(R.freed)}` : 'Nothing needed cleaning'}</h1>${R.freed > 0 ? '' : '<p class="faint" style="margin:6px 0 0">Everything you picked was already empty, too new or in use. Pick more items, or see What&#39;s using space for where the space really goes.</p>'}
-      <div class="clres">${(R.results || []).map((r) => `<div class="chk">${sevDot(r.freed > 0 ? 'ok' : 'info')}<div class="grow"><div>${esc(r.name)}</div>${r.note ? `<div class="faint" style="font-size:12.5px">${esc(r.note)}</div>` : ''}</div><span class="d num">${r.freed ? GB(r.freed) : '—'}</span></div>`).join('')}</div>
+    return top + `<div class="grid"><div class="card pad s12 clresult"><div class="okmark">${ico('check')}</div><h1>${R.freed > 0 ? `Freed ${GB(R.freed)}` : R.moved > 0 ? `Moved ${GB(R.moved)} to the ${TRASHNAME()}` : 'Nothing needed cleaning'}</h1>${R.freed > 0 || R.moved > 0 ? '' : '<p class="faint" style="margin:6px 0 0">Everything you picked was already empty, too new or in use. Pick more items, or see What&#39;s using space for where the space really goes.</p>'}
+      <div class="clres">${(R.results || []).map((r) => `<div class="chk">${sevDot(r.freed > 0 || r.moved > 0 ? 'ok' : 'info')}<div class="grow"><div>${esc(r.name)}</div>${r.note ? `<div class="faint" style="font-size:12.5px">${esc(r.note)}</div>` : ''}</div><span class="d num">${r.freed ? GB(r.freed) : r.moved ? GB(r.moved) : '—'}</span></div>`).join('')}</div>
       <p class="faint" style="font-size:12.5px;margin:12px 0 0">Caches fill up again as you use your apps. That's normal and nothing to worry about.</p>
       <div class="split" style="margin-top:14px;justify-content:center"><button class="btn primary" data-act="clRefresh">Done</button></div></div></div>`;
   }
@@ -867,7 +945,7 @@ PAGES.clean = () => {
   const row = (i) => `<label class="clrow ${off(i) ? 'off' : ''}"><input type="checkbox" data-act="clPick" data-id="${esc(i.id)}"${C.sel.has(i.id) && !off(i) ? ' checked' : ''}${off(i) || C.running ? ' disabled' : ''}>
     <div class="grow"><b>${esc(i.name)}</b><span>${esc(i.desc)}</span>${i.blocked ? `<span class="warnline">${esc(i.blocked)}</span>` : i.denied && !isMac() ? '<span class="warnline">Windows only lets administrators clean this folder.</span>' : i.denied ? `<span class="warnline">macOS hides this folder from Watchtower${canTrashBlind(i) ? ', so the size is unknown. Emptying still works' : ''}. Give Watchtower Full Disk Access to ${canTrashBlind(i) ? 'see the size' : 'clean it'}.</span>` : ''}</div><b class="num">${sizeTxt(i)}</b></label>`;
   const groups = CLGROUPS.map(([g, title, sub]) => { const items = C.items.filter((i) => i.group === g); if (!items.length) return '';
-    return `<div class="clgroup"><div class="clhead"><h2>${typeof title === 'function' ? title() : title}</h2><span class="faint">${esc(sub)}</span>${items.filter((i) => !off(i)).length > 1 ? `<button class="btn sm ghost" data-act="clAll" data-g="${g}"${C.running ? ' disabled' : ''}>${items.filter((i) => !off(i)).every((i) => C.sel.has(i.id)) ? 'None' : 'All'}</button>` : ''}</div>${items.map(row).join('')}</div>`; }).join('');
+    return `<div class="clgroup"><div class="clhead"><h2>${typeof title === 'function' ? title() : title}</h2><span class="faint">${esc(typeof sub === 'function' ? sub() : sub)}</span>${items.filter((i) => !off(i)).length > 1 ? `<button class="btn sm ghost" data-act="clAll" data-g="${g}"${C.running ? ' disabled' : ''}>${items.filter((i) => !off(i)).every((i) => C.sel.has(i.id)) ? 'None' : 'All'}</button>` : ''}</div>${items.map(row).join('')}</div>`; }).join('');
   return top + `<div class="card pad clbar"><div class="grow"><b>${sel.length ? `${sel.length} selected · ${GB(total)}` : 'Nothing selected'}</b><span class="faint">Cleaning frees disk space. It makes the biggest difference when your disk is nearly full.</span></div>
       <button class="btn primary" data-act="clRun"${!sel.length || C.running ? ' disabled' : ''}>${C.running ? 'Cleaning…' : 'Clean selected'}</button></div>
     ${isMac() && C.items.some((i) => i.denied) ? `<div class="card pad abnote"><div class="grow"><b>macOS is hiding some folders from Watchtower</b><span class="faint">Turn on Watchtower in Full Disk Access, then come back and click Measure again. Watchtower only reads and cleans the items listed here.</span></div><button class="btn sm primary" data-act="open" data-w="openFDA">Open Full Disk Access</button></div>` : ''}
@@ -1232,6 +1310,15 @@ document.addEventListener('click', async (e) => {
     case 'updCheck': updCheck(); softRender(); break;
     case 'updOne': await updRun([d.id]); break;
     case 'updAll': if (S.upd && await confirmBox(`Update ${S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').length} apps?`, 'They update one after another, quietly in the background. Save your work in any app on the list first, because it may close while it updates.', 'Update all', false)) await updRun(S.upd.apps.filter((a) => S.upd.state[a.id] !== 'ok').map((a) => a.id)); break;
+    case 'dpRefresh': S.dp = null; dpLoad(); softRender(); break;
+    case 'dpTrash': if (await confirmBox(`Move ${d.p.split(/[\\/]/).pop()} to the ${TRASHNAME()}?`, `${dpRel(d.p)}\n\nThe other copies are kept. You can put this one back from the ${TRASHNAME()} until you empty it.`, 'Move to ' + TRASHNAME(), false)) { const r = report(await wt.trashItem(d.p)); if (r && (r.ok || /already gone/i.test(r.msg || ''))) { S.dp.gone.add(d.p); softRender(); } } break;
+    case 'dpKeep': {
+      const g = S.dp && S.dp.data && S.dp.data.groups[+d.g]; if (!g) break;
+      const left = dpLeft(g); const keep = left[0]; const go2 = left.slice(1);
+      if (!(await confirmBox(`Move ${go2.length} cop${go2.length === 1 ? 'y' : 'ies'} to the ${TRASHNAME()}?`, `Keeping:\n${dpRel(keep.path)}\n\nMoving:\n${go2.map((f) => dpRel(f.path)).join('\n')}\n\nYou can put them back from the ${TRASHNAME()} until you empty it.`, 'Move to ' + TRASHNAME(), false))) break;
+      let ok = 0; for (const f of go2) { const r = await wt.trashItem(f.path); if (r && (r.ok || /already gone/i.test(r.msg || ''))) { ok++; S.dp.gone.add(f.path); } }
+      toast(ok === go2.length ? `Moved ${ok} cop${ok === 1 ? 'y' : 'ies'} to the ${TRASHNAME()}.` : `Moved ${ok} of ${go2.length}. The rest couldn't be moved.`, ok ? 'ok' : 'err'); softRender(); break;
+    }
     case 'spRefresh': S.space = null; spaceLoad(); softRender(); break;
     case 'spToggle': { const o = S.space.open; if (o.has(d.p)) o.delete(d.p); else o.add(d.p); softRender(); break; }
     case 'spReveal': report(await wt.reveal(d.p), 'Opened.'); break;

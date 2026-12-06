@@ -393,6 +393,42 @@ $usf = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explore
 $odFolders = @(foreach ($k in @(@('Desktop', 'Desktop'), @('Personal', 'Documents'), @('My Pictures', 'Pictures'))) { if ("$($usf.($k[0]))" -match 'OneDrive') { $k[1] } })
 $out.backup = [ordered]@{ fileHistory = [bool]$fhCfg; fhLast = $(if ($fhCat) { T $fhCat.LastWriteTime } else { '' }); fhTarget = $fhTarget; oneDrive = @($odFolders) }
 
+# Wi-Fi: which security the network you're on uses, and how strong the signal is. The akm/cipher codes are the same in every
+# language; the English labels are only a fallback for older Windows builds that don't print them.
+$wl = @(netsh wlan show interfaces 2>$null)
+$wv = @{}; foreach ($l in $wl) { if ($l -match '^\s{4}([^:]+?)\s*:\s(.*)$') { $k = $matches[1].Trim(); if (-not $wv.ContainsKey($k)) { $wv[$k] = $matches[2].Trim() } } }
+$akmLine = ($wl | Where-Object { $_ -match 'akm\s*=' } | Select-Object -First 1)
+$ssidLine = ($wl | Where-Object { $_ -match '^\s{4}SSID\s' } | Select-Object -First 1)
+$sigLine = ($wl | Where-Object { $_ -match ':\s*\d{1,3}%\s*$' } | Select-Object -First 1)
+$out.wifi = [ordered]@{
+    connected = [bool]($akmLine -or $ssidLine) -and ("$($wv['State'])" -notmatch 'disconnected')
+    ssid = $(if ($ssidLine -match ':\s(.*)$') { $matches[1].Trim() } else { '' })
+    akm = $(if ($akmLine -match 'akm\s*=\s*([0-9a-f:-]+)') { $matches[1] } else { '' })
+    cipherCode = $(if ($akmLine -match 'cipher\s*=\s*([0-9a-f:-]+)') { $matches[1] } else { '' })
+    auth = "$($wv['Authentication'])"; cipher = "$($wv['Cipher'])"
+    signal = $(if ($sigLine -match '(\d{1,3})%') { [int]$matches[1] } else { $null })
+}
+
+# Startup speed: Windows times every full start itself (Diagnostics-Performance log, needs admin). Event 100 is the start
+# time; 101-110 name the apps, services, drivers and devices that made a start slower than usual.
+$bootEv = @(try { Get-WinEvent -LogName 'Microsoft-Windows-Diagnostics-Performance/Operational' -MaxEvents 600 -ErrorAction SilentlyContinue } catch { })
+$boots = @(); $slow = @{}
+foreach ($e in $bootEv) {
+    if ($e.Id -lt 100 -or $e.Id -gt 110) { continue }
+    $d = @{}; try { foreach ($x in ([xml]$e.ToXml()).Event.EventData.Data) { $d[$x.Name] = "$($x.'#text')" } } catch { continue }
+    if ($e.Id -eq 100) {
+        if ($boots.Count -lt 10) { $boots += [ordered]@{ at = (T $e.TimeCreated); ms = [int]$d['BootTime']; mainMs = [int]$d['MainPathBootTime']; postMs = [int]$d['BootPostBootTime'] } }
+    } elseif ($e.TimeCreated -gt (Get-Date).AddDays(-60)) {
+        $name = $(if ($d['FriendlyName']) { $d['FriendlyName'] } else { $d['Name'] }); if (-not $name) { continue }
+        $kind = switch ($e.Id) { 101 { 'app' } 102 { 'driver' } 103 { 'service' } 109 { 'device' } default { 'other' } }
+        $deg = [int]$d['DegradationTime']; $key = "$kind|$name"
+        if (-not $slow.ContainsKey($key)) { $slow[$key] = [ordered]@{ kind = $kind; name = $name; file = "$($d['Name'])"; ms = 0; times = 0 } }
+        $slow[$key].times++; if ($deg -gt $slow[$key].ms) { $slow[$key].ms = $deg }
+    }
+}
+$out.bootPerf = [ordered]@{ readable = ($bootEv.Count -gt 0); boots = @($boots); slow = @($slow.Values | Sort-Object { -$_.ms } | Select-Object -First 15)
+    fastStartup = ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -ErrorAction SilentlyContinue).HiberbootEnabled -eq 1) }
+
 P 'Checking firewall holes and remote access'
 $apps = @{}
 foreach ($af in @(Get-NetFirewallApplicationFilter)) { if ($af.Program -and $af.Program -notin 'Any', 'System') { $apps[$af.InstanceID] = $af.Program } }
