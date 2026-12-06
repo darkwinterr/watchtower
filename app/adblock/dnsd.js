@@ -142,17 +142,25 @@ function h2session(host, ip) {
   const key = host + '@' + ip; const old = sessions.get(key);
   if (old && !old.closed && !old.destroyed) return old;
   const s = http2.connect(`https://${ip}`, { servername: host });
-  s.on('error', () => {}); s.on('close', () => { if (sessions.get(key) === s) sessions.delete(key); });
+  const forget = () => { if (sessions.get(key) === s) sessions.delete(key); };
+  s.on('error', forget); s.on('close', forget); s.on('goaway', forget);
   s.setTimeout(120000, () => s.close());   // drop idle connections
   sessions.set(key, s); return s;
+}
+// A connection that stopped answering (Wi-Fi changed, the server dropped it) gets no new lookups, but the ones
+// already on it may still finish: close it gently instead of destroying it, which used to cancel every lookup in flight.
+function retire(host, ip, s) {
+  const key = host + '@' + ip; if (sessions.get(key) === s) sessions.delete(key);
+  try { s.close(); } catch { /* gone */ }
+  setTimeout(() => { try { s.destroy(); } catch { /* gone */ } }, 5000).unref();
 }
 function doh(buf, u = upstream(), ip = u.ip[0]) {
   const url = new URL(u.url);
   return new Promise((resolve, reject) => {
     let s; try { s = h2session(url.hostname, ip); } catch (e) { reject(e); return; }
-    const req = s.request({ ':method': 'POST', ':path': url.pathname, ':authority': url.hostname, 'content-type': 'application/dns-message', accept: 'application/dns-message', 'content-length': buf.length });
+    let req; try { req = s.request({ ':method': 'POST', ':path': url.pathname, ':authority': url.hostname, 'content-type': 'application/dns-message', accept: 'application/dns-message', 'content-length': buf.length }); } catch (e) { retire(url.hostname, ip, s); reject(e); return; }
     let status = 0; const parts = [];
-    const t = setTimeout(() => { req.close(http2.constants.NGHTTP2_CANCEL); s.destroy(); reject(new Error('DoH timeout')); }, 2500);
+    const t = setTimeout(() => { try { req.close(http2.constants.NGHTTP2_CANCEL); } catch { /* closed */ } retire(url.hostname, ip, s); reject(new Error('DoH timeout')); }, 2500);
     req.on('response', (h) => { status = h[':status']; });
     req.on('data', (d) => parts.push(d));
     req.on('end', () => { clearTimeout(t); if (status === 200) resolve(Buffer.concat(parts)); else reject(new Error('DoH ' + status)); });
@@ -191,13 +199,31 @@ async function forward(buf, name) {
     try { return await udpAny(buf, original()); } catch { /* fall through */ }
   }
   const u = upstream();
+  // Encrypted DNS first. If it is slow, don't wait for it to fail: every 700 ms another way starts (the second
+  // server, then plain DNS through the router), and the first answer wins. Pages used to wait up to 5 seconds here.
+  const tries = []; let dohFails = 0;
   if (Date.now() > dohDownUntil) {
-    for (const ip of u.ip) { try { return await doh(buf, u, ip); } catch (e) { note(`Encrypted DNS (${u.name} ${ip}): ${e.message}`); } }
-    dohDownUntil = Date.now() + 60e3;
+    for (const ip of u.ip) tries.push(() => doh(buf, u, ip).catch((e) => {
+      note(`Encrypted DNS (${u.name} ${ip}): ${e.message}`);
+      if (++dohFails === u.ip.length) dohDownUntil = Date.now() + 60e3;   // blocked on this network (hotel Wi-Fi): plain DNS for a minute
+      throw e;
+    }));
   }
-  // Encrypted DNS is blocked on this network (hotel Wi-Fi, captive portal): fall back to plain DNS.
-  try { return await udpAny(buf, [...original(), ...u.ip]); } catch { /* none */ }
-  throw new Error('no resolver answered');
+  tries.push(() => udpAny(buf, [...original(), ...u.ip]));
+  try { return await staged(tries, 700); } catch { throw new Error('no resolver answered'); }
+}
+// Starts fns one after another, the next one after gap ms or as soon as the previous one fails; first success wins.
+function staged(fns, gap) {
+  return new Promise((resolve, reject) => {
+    let next = 0; let failed = 0; let done = false; let timer = null;
+    const start = () => {
+      clearTimeout(timer); if (done || next >= fns.length) return;
+      fns[next++]().then((v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
+        (e) => { if (done) return; if (++failed === fns.length) { done = true; reject(e); } else if (failed === next) start(); });
+      timer = setTimeout(start, gap);
+    };
+    start();
+  });
 }
 // For our own list downloads: resolve through the upstream directly (the system resolver may be us).
 async function lookup(host, opts, cb) {

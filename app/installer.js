@@ -76,6 +76,11 @@ async function shortcut(lnk, target) {
 async function install({ desktop = true, desktopDir }, say) {
   const src = path.dirname(process.execPath);
   if (path.resolve(src).toLowerCase() === path.resolve(TARGET).toLowerCase()) throw new Error('Run Watchtower Setup to install or update.');
+  // The ad blocker runs from the install folder. Hand DNS back to Windows first, so the internet and any VPN
+  // keep working while the files are replaced, instead of every lookup failing until the new blocker starts.
+  let abWasOn = false;
+  say(2, 'Pausing the ad blocker');
+  try { abWasOn = await require('./adblock/system').pauseForUpdate(); } catch { /* not set up */ }
   say(4, 'Closing Watchtower if it is open');
   await stopIn([TARGET, OLD_USER]);
 
@@ -105,8 +110,12 @@ async function install({ desktop = true, desktopDir }, say) {
   const deskLnk = path.join(desktopDir, 'Watchtower.lnk');
   if (desktop) await shortcut(deskLnk, exe); else fs.rmSync(deskLnk, { force: true });
 
-  // The ad blocker's background service was stopped with the old files; start it again from the new ones.
-  await run(path.join(SYS32, 'schtasks.exe'), ['/Run', '/TN', 'Watchtower\\Ad blocker']);
+  // The ad blocker's background service was stopped with the old files; start it again from the new ones,
+  // and only point DNS back at it once it answers.
+  if (abWasOn) {
+    say(92, 'Turning the ad blocker back on');
+    try { await require('./adblock/system').resumeAfterUpdate({ exe, script: path.join(TARGET, 'resources', 'app', 'adblock', 'dnsd.js') }); } catch { /* the app shows it isn't answering */ }
+  }
 
   say(95, 'Cleaning up older versions');
   fs.rmSync(OLD_START_LNK, { force: true });

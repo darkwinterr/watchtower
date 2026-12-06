@@ -95,7 +95,9 @@ async function winStartService(exe, script) {
   // The launcher lives in the admin-only data folder, so other accounts can't change what runs as SYSTEM.
   const launcher = file('run-blocker.cmd');
   const env = process.env.WT_DATA ? `set "WT_DATA=${dataDir()}"\r\n` : '';
-  fs.writeFileSync(launcher, `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n${env}"${exe}" "${script}"\r\n`);
+  // If the blocker ever stops, start it again within 2 seconds (Task Scheduler alone waits a whole minute,
+  // and every lookup fails meanwhile). ping is the wait: "timeout" needs a console, which a SYSTEM task has none of.
+  fs.writeFileSync(launcher, `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n${env}:run\r\n"${exe}" "${script}"\r\nping -n 3 127.0.0.1 >nul\r\ngoto run\r\n`);
   const r = await ps(`
 $a = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\\cmd.exe') -Argument ('/d /c "' + ${psq(launcher)} + '"')
 $t = New-ScheduledTaskTrigger -AtStartup
@@ -212,6 +214,24 @@ async function disableNow() {
   return r.ok ? { ok: true, msg: 'Ad blocker is off. Your previous DNS settings are back.' } : r;
 }
 
+// Installing an update on Windows: the blocker runs from the install folder, so it must stop while the files are
+// replaced. Put the normal DNS back first so the internet (and any VPN) keeps working during the update, then switch
+// back once the new blocker answers. If it doesn't, DNS stays normal: the internet works and the app shows the problem.
+async function pauseForUpdate() {
+  if (MAC || !getConfig().enabled) return false;
+  await winRestoreDns();
+  await ps(`Stop-ScheduledTask -TaskPath ${psq(TASK.path)} -TaskName ${psq(TASK.name)} -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*adblock*dnsd.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+  return true;
+}
+async function resumeAfterUpdate({ exe, script }) {
+  await winStartService(exe, script);   // also rewrites the launcher in the newest form
+  let up = false; for (let i = 0; i < 40 && !up; i++) { await wait(500); up = await probe(53, 800); }
+  const b = readJson(file('dns-backup.json'), null);
+  if (up && b) await winPointDns(b);
+  return up;
+}
+
 // What the app shows: on/off, paused, whether the service is alive, list sizes, errors.
 // One missed answer (a busy moment, the computer waking up) used to flip the page to "isn't answering"
 // and back every few seconds. Now it takes 3 misses in a row (about 6 seconds) to call it broken.
@@ -231,4 +251,4 @@ const stats = () => readJson(file('stats.json'), null);
 const log = () => readJson(file('log.json'), []);
 const resetStats = () => setConfig({ resetAt: Date.now() });   // the service clears its counters when it sees this
 
-module.exports = { enable, disable, status, stats, log, resetStats, getConfig, setConfig, probe, dataDir, AD };
+module.exports = { enable, disable, status, stats, log, resetStats, getConfig, setConfig, probe, dataDir, AD, pauseForUpdate, resumeAfterUpdate };
