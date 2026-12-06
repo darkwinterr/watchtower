@@ -1138,6 +1138,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li>3.4.15: The ad blocker no longer cuts the internet (or your VPN) during updates, answers faster when encrypted DNS is slow, and restarts within seconds if it ever stops.</li>
     <li>3.4.16: An Update button in the top bar on every page, so updating is one click. The top bar also fits better in smaller windows.</li>
     <li>3.4.17: Battery health on laptops and MacBooks (how much charge it still holds and how many cycles), and a check that your files are backed up with File History, OneDrive or Time Machine. Security advice now shows the right help for Windows Update, UAC and Secure Boot.</li>
+    <li>3.4.18: Duplicate files finds identical copies of your photos, videos and downloads. Clean up can move old installers out of Downloads. The Startup page shows how long your PC takes to start and what slows it down, and Watchtower now checks that your Wi-Fi is safe.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
