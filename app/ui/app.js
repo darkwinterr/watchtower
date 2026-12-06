@@ -1023,6 +1023,7 @@ PAGES.whatsnew = () => head("What's new", `Watchtower ${esc(S.info.version || ''
     <li>3.4.12: What's using space shows what makes up the system part: the operating system, apps, swap and more, with what you can do about each. Macs measure big home folders much faster.</li>
     <li>3.4.13: Clean up on Mac can remove local Time Machine snapshots, temporary files and old iPhone updates, and tells you when macOS needs Full Disk Access. Empty items now say so instead of looking missing.</li>
     <li>3.4.14: Fixes: updates always install the newest version, Clean up no longer removes a downloaded update, and on Mac it leaves files that running programs need alone.</li>
+    <li>3.4.15: The ad blocker no longer cuts the internet (or your VPN) during updates, answers faster when encrypted DNS is slow, and restarts within seconds if it ever stops.</li>
   </ul><h3>Version 3.3</h3><ul>
     <li><b>Scheduled scans.</b> Settings › Automatic: Watchtower scans daily or weekly in the background, even when it's closed, and only alerts you when something new turns up.</li>
     <li><b>Try without it for one restart.</b> On the Startup page, turn something off as a test. After you restart, Watchtower asks whether everything still worked and puts it back with one click if not.</li>
