@@ -1,0 +1,22 @@
+/* Watchtower Ad Blocker: hides the empty boxes ads leave behind. Only selectors that are always ads, never a site's own content. */
+ins.adsbygoogle,
+.adsbygoogle,
+[id^="google_ads_iframe"],
+[id^="div-gpt-ad"],
+[data-google-query-id],
+[data-ad-slot],
+iframe[src*="doubleclick.net"],
+iframe[src*="googlesyndication.com"],
+iframe[src*="amazon-adsystem.com"],
+iframe[src*="adnxs.com"],
+iframe[src*="taboola.com"],
+iframe[src*="outbrain.com"],
+iframe[id^="google_ads"],
+[id^="taboola-"],
+.OUTBRAIN,
+.trc_rbox_container,
+div[aria-label="Advertisement" i],
+a[href*="doubleclick.net/"],
+a[href*="googleadservices.com/pagead/aclk"] {
+  display: none !important;
+}

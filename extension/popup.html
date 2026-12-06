@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watchtower Ad Blocker</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/32.png" alt="" width="22" height="22">
+    <b>Watchtower</b><span class="sub">Ad Blocker</span>
+    <label class="switch" title="Turn blocking on or off everywhere"><input type="checkbox" id="on"><i></i></label>
+  </header>
+  <section class="site" id="site">
+    <div class="dot" id="dot"></div>
+    <div class="grow"><div class="name" id="name">—</div><div class="state" id="state"></div></div>
+    <button id="pause" hidden></button>
+  </section>
+  <section class="stats">
+    <div><b id="ads">0</b><span>Ads and trackers</span></div>
+    <div><b id="popups">0</b><span>Pop-ups stopped</span></div>
+    <div><b id="overlays">0</b><span>Fake overlays</span></div>
+  </section>
+  <p class="note" id="note">On this page since it loaded.</p>
+  <section class="paused" id="pausedBox" hidden>
+    <h2>Paused sites</h2>
+    <div id="pausedList"></div>
+  </section>
+  <footer>Block lists by <a href="https://github.com/hagezi/dns-blocklists" target="_blank" rel="noopener">HaGeZi</a></footer>
+  <script src="popup.js"></script>
+</body>
+</html>
